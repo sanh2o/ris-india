@@ -14,8 +14,8 @@
       "version": "0.1.0",
       "tier": "T1",
       "corpus": [
-        0,
-        1589
+        4,
+        10381
       ],
       "limits": "Reads only results written with their degrees of freedom, such as t(28) = 2.10, p = 0.04. Most biomedical papers do not print them that way, so coverage is low. A printed p on the right side of 0.05 is not flagged even if it is inexact."
     },
@@ -34,30 +34,30 @@
         0,
         10000
       ],
-      "version": "0.3.1",
+      "version": "0.3.2",
       "tier": "T1",
       "corpus": [
-        4,
-        1589
+        27,
+        10381
       ],
       "limits": "A percentage that some other total could explain is not flagged, so many real slips in tables are missed. Slips under one percentage point in text are ignored."
     },
     "ratio_interval": {
       "planted": {
         "ratio or p that does not fit": [
-          4585,
-          5000
+          4248,
+          4661
         ]
       },
       "correct": [
         0,
         5000
       ],
-      "version": "0.1.0",
+      "version": "0.1.1",
       "tier": "T1",
       "corpus": [
-        3,
-        1589
+        10,
+        10381
       ],
       "limits": "Assumes the interval was worked out on the log scale, as is usual. Exact, profile or bootstrap intervals can differ, which is why a wide margin is required."
     },
@@ -65,32 +65,51 @@
       "planted": {
         "200 copied words": [
           0,
-          120
+          119
         ],
         "350 copied words": [
-          118,
-          118
+          120,
+          120
         ],
         "600 copied words": [
-          117,
-          117
+          119,
+          119
         ],
         "1000 copied words": [
-          111,
-          111
+          115,
+          115
         ]
       },
       "correct": [
         0,
         400
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "tier": "T1",
       "corpus": [
-        0,
-        1589
+        2,
+        10381
       ],
       "limits": "Compares only with papers already in this corpus, so it finds very little while the corpus is small. Methods, references and statements are left out on purpose."
+    },
+    "seeded_random": {
+      "planted": {
+        "column of 10 to 30 values from a common seed": [
+          281,
+          300
+        ]
+      },
+      "correct": [
+        0,
+        300
+      ],
+      "version": "0.1.1",
+      "tier": "T1",
+      "corpus": [
+        1,
+        10381
+      ],
+      "limits": "Tables only: it does not read points off a chart. Covers about 10,000 common seeds in R, Python, NumPy (old and new) and MATLAB rand, not MATLAB randn, Excel or SPSS. Misses reordered or hand-edited values, columns under 8 values, and most columns printed with two digits. A match shows where the numbers came from, not why: the authors may have left out that a table is an example or a simulation."
     },
     "number_mismatch": {
       "planted": {
@@ -103,8 +122,8 @@
       "version": "0.2.1",
       "tier": "T2",
       "corpus": [
-        13,
-        1589
+        135,
+        10381
       ],
       "limits": "The model reads at most about 13,000 characters of results and tables, and planted changes were large (30% or more). Real differences are often smaller. An abstract may use a different cut-off or subgroup without saying so."
     },
@@ -116,8 +135,8 @@
       "version": "0.2.0",
       "tier": "T2",
       "corpus": [
-        0,
-        1589
+        3,
+        10381
       ],
       "limits": "Short phrase list in English. Two different phrases are required, so a paper with one is not flagged. No planted test: the match is an exact phrase lookup."
     },
@@ -129,8 +148,8 @@
       "version": "0.2.0",
       "tier": "T2",
       "corpus": [
-        12,
-        1589
+        108,
+        10381
       ],
       "limits": "Citing a retracted paper can be legitimate, for example in a review of retractions. Needs a DOI in the reference. Retractions less than a year before publication are ignored. No planted test: the match is an exact DOI lookup."
     }

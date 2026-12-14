@@ -45,7 +45,7 @@
   </header>
   <div class="page">
     <nav class="toc" aria-label="On this page">
-      <a href="#what">Who found what</a><a href="#ours">How our checks work</a><a href="#sources">Published notices</a><a href="#issues">Issue types</a><a href="#places">Finding the place</a><a href="#severity">Severity scale</a><a href="#framework">Screening framework</a><a href="#safeguards">Safeguards</a><a href="#limits">Limits</a>
+      <a href="#what">Who found what</a><a href="#ours">How our checks work</a><a href="#ladder">Which papers get which tests</a><a href="#sources">Published notices</a><a href="#issues">Issue types</a><a href="#places">Finding the place</a><a href="#severity">Severity scale</a><a href="#framework">Screening framework</a><a href="#safeguards">Safeguards</a><a href="#limits">Limits</a>
     </nav>
     <main>
       <section id="what"><h2>Who found what</h2>
@@ -55,7 +55,7 @@
           <div class="box ours"><h3>Found by our checks</h3><p>RIS-India software read the paper and flagged something that does not add up. No person has confirmed it, and it may be wrong.</p><p><b data-v="flagged"></b> papers flagged, out of <b data-v="screened"></b> checked. <b data-v="standing"></b> still stand after the second look.</p></div>
         </div>
         <p>No paper is counted twice. If a paper we checked already has a published notice, it is listed only under “Found by others”. So far that applies to <b data-v="overlap"></b> papers, and our checks had flagged <b data-v="overlap_flagged"></b> of them too.</p>
-        <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a development sample used to build the method. It starts with the most cited journals, so it does not represent Indian research as a whole.</p>
+        <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a development sample used to build the method. It starts with the highest-priority papers, so it does not represent Indian research as a whole.</p>
         <div data-private><h3>From a row to the problem</h3>
         <ol>
           <li>The table opens on papers our checks flagged. Use the buttons above it for every paper we analysed, or for issues found by others. Click a row. The paper's own text opens at the place concerned.</li>
@@ -65,10 +65,10 @@
       </section>
       <section id="ours"><h2>How our checks work</h2>
         <ol>
-          <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are taken from the most cited journals down. arXiv adds <b data-v="arxiv_listed"></b> papers whose record names an affiliation in India, newest first. <b data-v="collected"></b> papers have been collected from both.</li>
+          <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are taken by <a href="#ladder">priority</a>, highest first. arXiv adds <b data-v="arxiv_listed"></b> papers whose record names an affiliation in India, newest first. <b data-v="collected"></b> papers have been collected from both.</li>
           <li><b>Rank journals.</b> The official Impact Factor is licensed, so the order uses an open equivalent from OpenAlex: citations per paper over the last two years. Journals with fewer than 40 papers in two years are not ranked and come last. The first 2,642 papers were drawn at random, before this order was set.</li>
           <li><b>Parse and clean.</b> The structured text is split into sections, paragraphs, tables, figures and references. Symbols and number formats are made uniform. Authors' names are never read. Notices, editorials and papers without open text are set aside: <b data-v="not_checked"></b> so far.</li>
-          <li><b>Check.</b> Six local programs and one AI check, listed below, look for things that do not add up.</li>
+          <li><b>Check.</b> Seven local programs and one AI check, listed below, look for things that do not add up.</li>
           <li><b>Second look.</b> A low-cost AI model (DeepSeek, through OpenRouter) reads each flag in context and looks for an ordinary reason. It must quote that reason word for word from the paper, or its answer is thrown out. It can lower a flag's severity but cannot remove it.</li>
           <li><b>Review by a person.</b> Only a person can dismiss or confirm a flag. <b data-v="person_reviewed"></b> have been reviewed so far.</li>
         </ol>
@@ -79,6 +79,15 @@
         <h3>What the second look said</h3>
         <div class="scroll"><table><thead><tr><th>Verdict</th><th>Meaning</th><th class="num">Flags</th></tr></thead><tbody id="t-looks"></tbody></table></div>
         <p>Images are not checked yet. Journals cite duplicated or altered images in <b data-v="image_notices"></b> of the notices here, and our checks would miss every one of them.</p>
+      </section>
+      <section id="ladder"><h2>Which papers get which tests</h2>
+        <p>Cheap tests run on every paper. The more a test costs, the fewer papers get it, starting where an error would matter most.</p>
+        <div class="scroll"><table><thead><tr><th class="num">Level</th><th>Test</th><th>Which papers</th><th>Cost</th><th class="num">Papers so far</th></tr></thead><tbody id="t-ladder"></tbody></table></div>
+        <h3>How priority is worked out</h3>
+        <p>Each paper gets 0 to 100 points: up to <b data-v="w_journal"></b> for how often its journal is cited, up to <b data-v="w_citations"></b> for how often the paper itself is cited for its field and year, and up to <b data-v="w_subject"></b> for subject, with clinical papers highest. A paper that a cheap test has flagged goes to the front of the line for the next level. Citations and the clinical mark come from NIH iCite.</p>
+        <p>Priority decides the order of work. It says nothing about how good a paper is, and it does not change a flag's severity. Papers that have not reached a level have had fewer chances to be flagged, so counts cannot be compared between journals or fields.</p>
+        <h3>The random-number match</h3>
+        <p>Languages such as R, Python and MATLAB make “random” numbers from a starting number, the seed. The same seed always gives the same numbers. This test recreates the sequences for about 10,000 common seeds and looks for a printed column that equals one, in the same order, after any scaling. It reads tables only. It cannot read points off a chart yet, does not cover MATLAB's randn, and misses unusual seeds or reordered data.</p>
       </section>
       <section id="sources"><h2>Published notices: sources and coverage</h2>
         <div class="scroll"><table><thead><tr><th>Step</th><th>Source</th><th class="num">Papers</th></tr></thead><tbody>

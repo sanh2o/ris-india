@@ -18,7 +18,7 @@ SRC_DIR = Path(__file__).resolve().parents[2] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pipeline import arxiv_source, journal_impact  # noqa: E402
+from pipeline import arxiv_source, journal_impact, priority  # noqa: E402
 from pipeline.paper_text import PAPER_RE, Paper, extract_mentions, ids_to_pmcid, load_article, paper_url, site_name  # noqa: E402
 
 if str(SRC_DIR.parent) not in sys.path:
@@ -291,9 +291,12 @@ class IssueStore:
                 continue
             ran.update(json.loads(p["detectors_run_json"] or "[]"))
         done = sum(r["view"] in ("ours", "clean") for r in mine)
+        rules = priority.ladder()
+        reached = {1: done, 2: ran["seeded_random"], 3: ran["number_mismatch"]}
         frame = SRC_DIR.parent / "data" / "interim" / "frame_development.json.gz"
         valid = SRC_DIR.parent / "data" / "public" / "detector_validation.json"
         return {
+            "ladder": [{**level, "papers": reached.get(level["level"], 0)} for level in rules["levels"]], **{f"w_{k}": v for k, v in rules["priority"].items()},
             "arxiv_listed": len(arxiv_source.frame()), "arxiv_screened": sum(r["view"] in ("ours", "clean") and r["key"].startswith("ris:arXiv:") for r in mine),
             "collected": len(everything), "overlap": len(everything) - len(mine), "overlap_flagged": sum(r["view"] == "both" and bool(r["claim"]) for r in everything),
             "own_degrees": [[name, sum(r["view"] == "ours" and r["degree"] == name for r in mine)] for _, name in DEGREES], "screened": done, "flagged": sum(r["view"] == "ours" for r in mine), "standing": sum(r["view"] == "ours" and r["status"] != "Flag explained on second look" for r in mine), "nothing_flagged": sum(r["view"] == "clean" for r in mine),

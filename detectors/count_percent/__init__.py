@@ -4,6 +4,7 @@ Text:   "12/45 (26.7%)" and "12 of 45 (26.7%)" are recomputed directly.
 Tables: in "12 (26.7)" cells under a column headed "n = 45", a percentage is flagged only if *no* whole-number
         denominator up to the largest group named anywhere in the paper could give it, so missing data, row
         percentages and percentages of the whole study are not flagged.
+Papers that print survey-weighted percentages are left out, because those never equal the raw counts.
 """
 from __future__ import annotations
 
@@ -12,11 +13,12 @@ import re
 
 from detectors.common import Finding, decimals, normalise, plain, sentence_around
 
-NAME, VERSION, TIER = "count_percent", "0.3.1", "T1"
+NAME, VERSION, TIER = "count_percent", "0.3.2", "T1"
 MIN_GAP = 1.0      # percentage points, for explicit fractions in text
 MIN_CELLS = 2      # impossible cells needed before a table is flagged
 _FRACTION = re.compile(r"(?<![\w./-])(\d{1,6})\s*(?:/|\bof\b|\bout of\b)\s*(?:the\s+|a total of\s+)?(\d{1,6})\s*(?:[a-z]+\s+){0,2}[\(\[]\s*(\d{1,3}(?:\.\d+)?)\s*%\s*[\)\]]")
 _CELL = re.compile(r"^\s*(\d{1,6})\s*[\(\[]\s*(\d{1,3}(?:\.\d+)?)\s*%?\s*[\)\]]\s*[a-z*†‡#]?\s*$")
+_WEIGHTED = re.compile(r"\bweighted (?:percent|proportion|prevalence|estimate|frequenc|analys|sample|%)|\b(?:survey|sampling|sample|population) weights?\b|percentages? (?:are|were|was|is) weighted|weighted to (?:be|the|represent)", re.I)
 _INT = r"(\d{1,3}(?:,\d{3})+|\d{1,7})"
 _HEAD_N = re.compile(r"\b[nN]\s*=\s*" + _INT + r"\b")
 _PERCENT = re.compile(r"%|percent", re.I)
@@ -47,6 +49,8 @@ def possible(n: int, max_total: int, pct: str) -> bool:
 
 def run(paper) -> tuple[list[Finding], int]:
     out, checked = [], 0
+    if any(_WEIGHTED.search(plain(b) if b["t"] == "p" else f"{b.get('caption', '')} {b.get('foot', '')}") for b in paper.blocks if b.get("ref") is None):
+        return [], 0
     largest = _largest_group(paper)
     for b in paper.blocks:
         if b["t"] == "p":

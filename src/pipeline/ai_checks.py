@@ -36,11 +36,12 @@ class Budget:
         return self.usd < self.limit and self.errors < 20
 
     def ask(self, system: str, user: str, task: str, reasoning: Optional[bool] = None) -> Optional[dict[str, Any]]:
-        if not self.left:
-            return None
+        live = self.left  # with no money left, answers already paid for are still used
         try:
-            r = call_openrouter([{"role": "system", "content": system}, {"role": "user", "content": user}], task=task, session="screen", max_tokens=3000, live=True, reasoning=reasoning)
+            r = call_openrouter([{"role": "system", "content": system}, {"role": "user", "content": user}], task=task, session="screen", max_tokens=3000, live=live, reasoning=reasoning)
         except (LLMBudgetOrPolicyError, requests.RequestException, KeyError, ValueError) as exc:
+            if not live:
+                return None
             with self._lock:
                 self.errors += 1
                 self.last_error = str(exc)[:200]

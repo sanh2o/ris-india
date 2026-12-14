@@ -1,0 +1,14 @@
+# Which papers get which tests. Cheap tests run on every paper; costly ones go to the highest priority first.
+# Read by src/pipeline/priority.py and screen.py, and shown on the Methodology page.
+
+priority:            # points out of 100
+  journal: 45        # rank of the journal's citation average among all listed papers
+  citations: 30      # rank of the paper's own citations, adjusted for field and year (NIH iCite)
+  subject: 25        # full points for clinical papers, part for research on people, few for the rest
+
+levels:
+  - {level: 1, name: Quick checks, cost: "0.04 seconds of computer time", who: Every paper, built: true}
+  - {level: 2, name: Random-number match, cost: "0.02 seconds of computer time", who: Every paper with a table of raw values, built: true}
+  - {level: 3, name: AI reading, cost: "about $0.0003 a paper", who: "Flagged papers first, then highest priority, as far as the monthly AI budget goes", built: true}
+  - {level: 4, name: Figure checks, cost: "image downloads and minutes of computer time", who: "Flagged papers and the top 5% by priority", built: false}
+  - {level: 5, name: Review by a person, cost: "a person's time", who: "Papers still flagged after level 3, highest priority first", built: false}

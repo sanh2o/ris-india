@@ -25,7 +25,7 @@ for p in (str(MAIN_DIR / "src"), str(MAIN_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
+from detectors import count_percent, ratio_interval, seeded_random, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
 from pipeline import ai_checks  # noqa: E402
 from pipeline.paper_text import Paper, load_article  # noqa: E402
 
@@ -120,6 +120,18 @@ def make_ratio(rng: random.Random, planted: bool) -> Any:
         else:
             p = rng.uniform(0.06, 0.9) if p < 0.05 else rng.uniform(0.001, 0.045)
     return doc(f"The association was present (OR {est}, 95% CI {lo}-{hi}, p {'< 0.001' if p < 0.001 else f'= {p:.3f}'}).")
+
+
+def random_columns(planted: bool, seed: int, n: int = 300) -> list[int]:
+    """Tables with one printed column of 10 to 30 values: from a common seed, or from a seed nobody would guess."""
+    rng, hit = random.Random(seed), 0
+    for _ in range(n):
+        make = seeded_random.SOURCES[rng.choice(list(seeded_random.SOURCES))][1]
+        s = rng.choice((0, 1, 2, 10, 42, 100, 123, 1234, 2020, rng.randrange(10000))) if planted else rng.randrange(10**7, 10**9)
+        z, at, dec, mu, sd = make(s, 256), rng.randrange(40), rng.choice((1, 2, 3)), rng.uniform(1, 200), rng.uniform(0.5, 30)
+        rows = [["Sample", "Value"]] + [[f"S{i + 1}", f"{mu + sd * float(z[at + i]):.{dec}f}"] for i in range(rng.randrange(10, 31))]
+        hit += bool(seeded_random.run(doc("", rows))[0])
+    return [hit, n]
 
 
 def cached(limit: int, seed: int) -> list[Paper]:
@@ -239,6 +251,7 @@ LIMITS = {
     "retracted_reference": "Citing a retracted paper can be legitimate, for example in a review of retractions. Needs a DOI in the reference. Retractions less than a year before publication are ignored. No planted test: the match is an exact DOI lookup.",
     "tortured_phrases": "Short phrase list in English. Two different phrases are required, so a paper with one is not flagged. No planted test: the match is an exact phrase lookup.",
     "text_overlap": "Compares only with papers already in this corpus, so it finds very little while the corpus is small. Methods, references and statements are left out on purpose.",
+    "seeded_random": "Tables only: it does not read points off a chart. Covers about 10,000 common seeds in R, Python, NumPy (old and new) and MATLAB rand, not MATLAB randn, Excel or SPSS. Misses reordered or hand-edited values, columns under 8 values, and most columns printed with two digits. A match shows where the numbers came from, not why: the authors may have left out that a table is an example or a simulation.",
     "number_mismatch": "The model reads at most about 13,000 characters of results and tables, and planted changes were large (30% or more). Real differences are often smaller. An abstract may use a different cut-off or subgroup without saying so.",
 }
 
@@ -254,11 +267,12 @@ def main() -> int:
                           "correct": [x + y for x, y in zip(rate(make_fraction, count_percent, False, 5), rate(make_table, count_percent, False, 6))]},
         "ratio_interval": {"planted": {"ratio or p that does not fit": rate(make_ratio, ratio_interval, True, 7)}, "correct": rate(make_ratio, ratio_interval, False, 8)},
         "text_overlap": overlap_test(),
+        "seeded_random": {"planted": {"column of 10 to 30 values from a common seed": random_columns(True, 11)}, "correct": random_columns(False, 12)},
         "number_mismatch": mismatch_test(a.ai_usd) if a.ai_usd else {k: v for k, v in old.get("number_mismatch", {}).items() if k in ("planted", "usd")},
     }
     for k, v in notices_test().items():
         res[k] = {"notices": v}
-    modules = {d.NAME: d for d in (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, text_overlap, ai_checks)}
+    modules = {d.NAME: d for d in (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, text_overlap, seeded_random, ai_checks)}
     seen = corpus()
     for k, m in modules.items():
         res[k].update(version=m.VERSION, tier=m.TIER, corpus=seen.get(k, [0, 0]), limits=LIMITS[k])

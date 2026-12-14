@@ -14,9 +14,9 @@
 
 ## How our checks run
 
-1. **Collect** open-access papers with an affiliation in India from PubMed Central (2015 to 2025, most cited journals first) and arXiv. The order uses the open OpenAlex two-year citation average, not the licensed Impact Factor.
+1. **Collect** open-access papers with an affiliation in India from PubMed Central (2015 to 2025, highest priority first) and arXiv. Priority combines the journal's citation average (OpenAlex), the paper's own citations (NIH iCite) and whether it is clinical.
 2. **Parse and clean** the structured text into sections, tables and references. Contributor names are never read.
-3. **Check** with six local programs (`detectors/`) and one AI check that compares the abstract with the results.
+3. **Check** in levels: cheap tests on every paper, costly ones on the highest priority (`config/test_ladder.yaml`). Seven local programs (`detectors/`) and one AI check that compares the abstract with the results.
 4. **Second look:** a low-cost model on OpenRouter reads each flag in context. Its reasons must be word-for-word in the paper.
 5. **Review by a person** before anything goes further.
 
@@ -27,6 +27,7 @@ pip install -r requirements.txt
 python3 src/pipeline/retraction_watch_baseline.py           # the open Retraction Watch dataset
 python3 src/pipeline/screen.py frame                        # list the papers, about 2 minutes
 python3 src/pipeline/journal_impact.py                      # rank the journals, about 2 minutes
+python3 src/pipeline/priority.py                            # score the papers, about 15 minutes
 python3 src/pipeline/arxiv_source.py                        # list the arXiv papers
 python3 src/pipeline/screen.py run --papers 100             # local checks only
 python3 src/pipeline/screen.py run --papers 100 --ai-usd 0.05   # with the AI steps, needs OPENROUTER_API_KEY

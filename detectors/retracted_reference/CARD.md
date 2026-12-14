@@ -12,9 +12,9 @@ Find references to papers that had already been retracted well before this paper
 | Test | Flagged |
 |---|---|
 | Papers that already carry a published notice | 20 of 1,121 (1.8%) |
-| Development corpus, papers flagged so far | 12 of 1,589 (0.8%) |
+| Development corpus, papers flagged so far | 108 of 10,381 (1.0%) |
 
-At 50,000 papers this rate would flag about 378. How many of those are real errors is unknown until people review a sample.
+At 50,000 papers this rate would flag about 520. How many of those are real errors is unknown until people review a sample.
 
 ## Limits
 

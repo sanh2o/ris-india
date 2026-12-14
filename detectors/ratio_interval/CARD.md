@@ -1,4 +1,4 @@
-# ratio_interval 0.1.0
+# ratio_interval 0.1.1
 
 **Status:** development. Not approved for the preregistered sample (Gate G1 needs a person to accept this card and freeze the threshold).
 **Signal tier:** T1
@@ -11,11 +11,11 @@ Check odds, risk and hazard ratios against the confidence interval and p-value p
 
 | Test | Flagged |
 |---|---|
-| Planted: ratio or p that does not fit | 4,585 of 5,000 (91.7%) |
+| Planted: ratio or p that does not fit | 4,248 of 4,661 (91.1%) |
 | Correct results, should not be flagged | 0 of 5,000 (0.0%) |
-| Development corpus, papers flagged so far | 3 of 1,589 (0.2%) |
+| Development corpus, papers flagged so far | 10 of 10,381 (0.1%) |
 
-At 50,000 papers this rate would flag about 94. How many of those are real errors is unknown until people review a sample.
+At 50,000 papers this rate would flag about 48. How many of those are real errors is unknown until people review a sample.
 
 ## Limits
 

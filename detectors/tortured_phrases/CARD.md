@@ -15,9 +15,9 @@ Two different phrases are needed before a paper is flagged.
 | Test | Flagged |
 |---|---|
 | Papers that already carry a published notice | 4 of 1,121 (0.4%) |
-| Development corpus, papers flagged so far | 0 of 1,589 (0.0%) |
+| Development corpus, papers flagged so far | 3 of 10,381 (0.0%) |
 
-At 50,000 papers this rate would flag about 0. How many of those are real errors is unknown until people review a sample.
+At 50,000 papers this rate would flag about 14. How many of those are real errors is unknown until people review a sample.
 
 ## Limits
 

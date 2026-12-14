@@ -16,9 +16,9 @@ after allowing for rounding and for a one-tailed test.
 |---|---|
 | Planted: p moved across 0.05 | 4,366 of 5,000 (87.3%) |
 | Correct results, should not be flagged | 0 of 5,000 (0.0%) |
-| Development corpus, papers flagged so far | 0 of 1,589 (0.0%) |
+| Development corpus, papers flagged so far | 4 of 10,381 (0.0%) |
 
-At 50,000 papers this rate would flag about 0. How many of those are real errors is unknown until people review a sample.
+At 50,000 papers this rate would flag about 19. How many of those are real errors is unknown until people review a sample.
 
 ## Limits
 

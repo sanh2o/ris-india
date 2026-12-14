@@ -8,6 +8,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,8 +18,8 @@ for p in (str(MAIN / "src"), str(MAIN)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
-from pipeline import ai_checks, arxiv_source, paper_text, screen  # noqa: E402
+from detectors import count_percent, ratio_interval, retracted_reference, seeded_random, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
+from pipeline import ai_checks, arxiv_source, paper_text, priority, screen  # noqa: E402
 from pipeline.validate_detectors import doc  # noqa: E402
 
 
@@ -141,10 +142,45 @@ class TestSources(unittest.TestCase):
         self.assertIsNone(arxiv_source.to_jats("<html><body><article class='ltx_document'><p>Only a stub.</p></article></body></html>", self.META))
         self.assertIn("arxiv.org/html/2401.00001", paper_text.paper_url(self.META["id"]))
 
-    def test_most_cited_journals_come_first(self):
+    def test_order_of_work(self):
         idx = {"journals": [["Low", 1.0], ["High", 9.0], ["Unranked", None]], "papers": {"PMC1": 0, "PMC2": 2, "PMC3": 1, "PMC4": 0}}
         with patch.object(screen, "frame", lambda: {"order": ["PMC1", "PMC2", "PMC3", "PMC4"]}), patch.object(screen.journal_impact, "load", lambda: idx):
-            self.assertEqual(screen.queue(), ["PMC3", "PMC1", "PMC4", "PMC2"])
+            with patch.object(priority, "load", dict):
+                self.assertEqual(screen.queue(), ["PMC3", "PMC1", "PMC4", "PMC2"])
+            with patch.object(priority, "load", lambda: {"PMC4": 80, "PMC1": 60}):
+                self.assertEqual(screen.queue()[:2], ["PMC4", "PMC1"])
+
+
+@unittest.skipUnless(find_spec("numpy"), "needs numpy")
+class TestRandomNumbers(unittest.TestCase):
+    def test_sequences_are_the_real_ones(self):
+        for got, known in ((seeded_random.r_normal(42, 3), (1.370958, -0.564698, 0.363128)), (seeded_random.r_uniform(42, 2), (0.914806, 0.937075)), (seeded_random.python_uniform(42, 1), (0.639427,))):
+            for x, y in zip(got, known):
+                self.assertAlmostEqual(x, y, places=5)
+
+    def test_match(self):
+        column = lambda z: [["Sample", "Weight"]] + [[str(i), f"{50 + 8 * v:.2f}"] for i, v in enumerate(z)]
+        self.assertIn("All 14 values in a row in column Weight equal the R rnorm sequence for seed 123", flags(seeded_random, table=column(seeded_random.r_normal(123, 14)))[0])
+        self.assertFalse(flags(seeded_random, table=column(seeded_random.r_normal(87654321, 14))))  # a seed that is not tried
+        self.assertFalse(flags(seeded_random, "We simulated 14 samples.", table=column(seeded_random.r_normal(123, 14))))
+
+
+class TestLadder(unittest.TestCase):
+    def test_priority(self):
+        w = priority.ladder()["priority"]
+        self.assertEqual(sum(w.values()), 100)
+        self.assertEqual(priority.combine(1, 1, True, 1, w), 100)
+        self.assertGreater(priority.combine(.5, .5, True, 1, w), priority.combine(.5, .5, False, 1, w))
+
+    def test_ai_goes_to_flagged_papers_then_highest_priority(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(priority, "load", lambda: {"PMC1": 90, "PMC2": 10, "PMC3": 50}):
+            s = screen.Screen(Path(d) / "r.db", Path(d) / "f.db")
+            for pid, n in (("PMC1", 0), ("PMC2", 1)):
+                screen.upsert_paper(s.db, paper_id=pid, tier=screen.TIER, state="CANDIDATE" if n else "NO_SIGNAL", findings_count=n, detectors_run=["count_percent"])
+            again = s.choose_for_ai(["PMC3"], [], screen.AI_PAPER_USD * 2.5)
+            self.assertEqual((s.ai_ids, again), ({"PMC1", "PMC2"}, ["PMC1", "PMC2"]))
+            s.db.close()
+            s.prints.close()
 
 
 if __name__ == "__main__":

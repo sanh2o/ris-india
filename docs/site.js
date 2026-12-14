@@ -5,7 +5,7 @@
   const num = (v) => (typeof v === "number" ? v.toLocaleString() : esc(String(v).replace("T", " ").replace(/:\d\dZ$/, " UTC")));
   const CHECKS = {
     number_mismatch: "Abstract and results disagree (AI)", retracted_reference: "Cites a paper already retracted", count_percent: "Percentage does not match its count",
-    ratio_interval: "Ratio outside its own interval", stats_recompute: "P-value does not match its test", tortured_phrases: "Garbled technical terms", text_overlap: "Long shared text",
+    ratio_interval: "Ratio outside its own interval", stats_recompute: "P-value does not match its test", tortured_phrases: "Garbled technical terms", text_overlap: "Long shared text", seeded_random: "Column equals a random-number sequence",
   };
   const COLS = [["degree", "Severity"], ["issues", "Issue"], ["places", "Where in the paper"], ["field", "Field"], ["published", "Published"], ["outcome", "Outcome"], ["notice_year", "Notice year"]];
   const load = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });

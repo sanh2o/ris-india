@@ -12,9 +12,9 @@ Reads the abstract against the results and tables, through OpenRouter (deepseek/
 | Test | Flagged |
 |---|---|
 | Planted: one abstract number changed | 58 of 100 (58.0%) |
-| Development corpus, papers flagged so far | 13 of 1,589 (0.8%) |
+| Development corpus, papers flagged so far | 135 of 10,381 (1.3%) |
 
-At 50,000 papers this rate would flag about 409. How many of those are real errors is unknown until people review a sample.
+At 50,000 papers this rate would flag about 650. How many of those are real errors is unknown until people review a sample.
 
 ## Limits
 

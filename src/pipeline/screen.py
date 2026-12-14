@@ -6,7 +6,7 @@
   screen.py status             counts so far
 
 This is the DEVELOPMENT corpus, used to build and test the detectors. The first 2,642 papers were a fixed-seed random
-draw; since 2026-12-14 papers are taken from the most cited journals down, plus a share from arXiv. The preregistered
+draw; since 2026-12-14 papers are taken by priority (priority.py), plus a share from arXiv. The preregistered
 Tier A/B/C sample is not touched until that plan is frozen, and papers seen here can be excluded from it.
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ import sys
 import time
 from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from importlib.util import find_spec
 from multiprocessing import get_context
 from pathlib import Path
 from typing import Any, Optional
@@ -34,10 +35,10 @@ for p in (str(MAIN_DIR / "src"), str(MAIN_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
+from detectors import count_percent, ratio_interval, retracted_reference, seeded_random, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
 from detectors.common import Finding  # noqa: E402
-from pipeline import ai_checks, arxiv_source, journal_impact  # noqa: E402
-from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, http_get, load_article, node_text, paper_url, site_name  # noqa: E402
+from pipeline import ai_checks, arxiv_source, journal_impact, priority  # noqa: E402
+from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, fetch_bulk, http_get, load_article, node_text, paper_url, site_name  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH, add_finding, connect_rw, init_db, log_event, upsert_batch, upsert_paper, utc_now_iso  # noqa: E402
 from state_machine import validate_transition  # noqa: E402
 
@@ -47,11 +48,12 @@ PRINTS_DB = CACHE_DIR.parents[1] / "fingerprints.db"  # grows to about 1.5 GB, s
 SEED = "ris-india-development-2026"
 YEARS = range(2015, 2026)
 TIER = "Development"
-FETCH = 40
+FETCH = 160  # papers taken through the steps together
 WORKERS = max(1, (os.cpu_count() or 2) - 4)  # leaves cores for everything else this machine runs
-AI_CALLS = 12  # OpenRouter requests side by side
+AI_CALLS = 32  # OpenRouter requests side by side
 DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
-LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases)
+LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, *((seeded_random,) if find_spec("numpy") else ()))
+AI_PAPER_USD = 0.0003  # measured average for the abstract check, rounded up
 VERSIONS = {d.NAME: d.VERSION for d in (*LOCAL, text_overlap, ai_checks)}
 TYPES = {"research-article", "review-article", "systematic-review", "brief-report", "case-report", "rapid-communication", "data-paper", "meta-analysis", "other"}
 OPEN_STATES = ("NO_SIGNAL", "CANDIDATE", "AGENT_TRIAGED")  # states software may redo; anything a person has touched stays put
@@ -93,12 +95,14 @@ def frame() -> dict[str, Any]:
     return json.loads(gzip.decompress(FRAME.read_bytes()))
 
 
-RECHECK = 6000  # most papers rechecked in one run after a detector changes
+RECHECK = 20000  # most papers rechecked in one run after a detector changes
 
 
 def queue() -> list[str]:
-    """PubMed Central papers by journal impact, highest first, in the seeded random order within a journal's level."""
-    order, idx = frame()["order"], journal_impact.load()
+    """PubMed Central papers by priority score, highest first; by journal impact alone if no scores have been built."""
+    order, idx, score = frame()["order"], journal_impact.load(), priority.load()
+    if score:
+        return sorted(order, key=lambda p: -score.get(p, 0))
     value = [j[1] or 0 for j in idx["journals"]]
     return sorted(order, key=lambda p: -value[idx["papers"][p]] if p in idx["papers"] else 0)
 
@@ -138,6 +142,12 @@ def field_of(journal: str, title: str, subjects: str) -> str:
 
 # ---------------------------------------------------------------- check
 
+def collect(part: list[str]) -> None:
+    """Cache these papers: the bulk dataset first, then NCBI's query service for a few that it lacks."""
+    fetch_bulk(part)
+    fetch_articles(part)
+
+
 def local_checks(pmcid: str) -> dict[str, Any] | str:
     """Parse one cached paper and run the checks that need nothing else. Runs in a worker process; an error comes back as text."""
     try:
@@ -171,6 +181,7 @@ class Screen:
         self.second = ai_checks.Budget(ai_usd * 0.2)  # kept back so every flag gets its second look
         self.stats: Counter[str] = Counter()
         self.batch = ""
+        self.ai_ids: set[str] = set()  # papers chosen for the AI reading in this run
 
     def _move(self, pid: str, now: str, to: str) -> str:
         validate_transition(pid, now, to, MAIN_DIR / "approvals")
@@ -217,9 +228,9 @@ class Screen:
     def _ask(self, got: dict[str, Any]):
         """The AI steps for one paper: (abstract check ran, verdicts on the flags)."""
         try:
-            ai = ai_checks.number_mismatch(got["paper"], self.budget) if self.budget.limit else None
+            ai = ai_checks.number_mismatch(got["paper"], self.budget) if got["base"]["paper_id"] in self.ai_ids else None
             got["findings"] += ai or []
-            return ai is not None, ai_checks.second_look(got["paper"], got["findings"], self.second) if got["findings"] and self.second.limit else None
+            return ai is not None, ai_checks.second_look(got["paper"], got["findings"], self.second) if got["findings"] else None
         except Exception as exc:
             return exc
 
@@ -245,10 +256,29 @@ class Screen:
                         source_context={"block": f.block, "section": where[f.block]["section"], "section_type": where[f.block]["section_type"], "quote": f.quote[:900], "claim": f.claim, "second_look": looks[i] if looks else None, "oa_url": paper_url(pmcid)})
             self.stats[f.detector] += 1
 
+    @staticmethod
+    def _stale(ran: dict[str, str]) -> bool:
+        return any(VERSIONS.get(k) != v for k, v in ran.items()) or any(d.NAME not in ran for d in LOCAL)
+
+    def choose_for_ai(self, new: list[str], old: list[str], usd: float) -> list[str]:
+        """Pick the papers the AI reads in this run: flagged ones first, then by priority, as many as the money covers.
+
+        Returns stored papers that have to be taken through the steps again for it. Papers it has read already stay in."""
+        score = priority.load()
+        waiting: dict[str, int] = {p: score.get(p, 50) for p in new}
+        for r in self.db.execute(f"SELECT paper_id, findings_count n, detectors_run_json ran FROM papers WHERE tier = ? AND state IN ({','.join('?' * len(OPEN_STATES))})", (TIER, *OPEN_STATES)):
+            if ai_checks.NAME in json.loads(r["ran"] or "[]"):
+                self.ai_ids.add(r["paper_id"])
+            else:
+                waiting[r["paper_id"]] = score.get(r["paper_id"], 50) + (100 if r["n"] else 0)
+        picked = sorted(waiting, key=lambda p: -waiting[p])[:int(usd / AI_PAPER_USD)]
+        self.ai_ids.update(picked)
+        return sorted(set(picked) - set(new) - set(old))
+
     def redo(self) -> list[str]:
         """Papers checked with an older detector version. Papers a person has reviewed are never redone."""
         q = f"SELECT paper_id, detector_versions_json v FROM papers WHERE tier = ? AND state IN ({','.join('?' * len(OPEN_STATES))})"
-        return [r["paper_id"] for r in self.db.execute(q, (TIER, *OPEN_STATES)) if any(VERSIONS.get(k) != v for k, v in json.loads(r["v"]).items())]
+        return [r["paper_id"] for r in self.db.execute(q, (TIER, *OPEN_STATES)) if self._stale(json.loads(r["v"]))]
 
 
 def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, order: Optional[list[str]] = None, quiet: bool = False, arxiv: int = 0, workers: int = 0) -> Counter:
@@ -259,13 +289,14 @@ def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = P
     order = order if order is not None else queue()
     have = {r[0] for r in s.db.execute("SELECT paper_id FROM papers")}
     old = s.redo()
-    todo = old[:RECHECK] + [p for p in order if p not in have][:papers]  # rechecks read cached text, so they come on top
     known = {r[0] for r in s.db.execute("SELECT doi FROM papers WHERE doi != ''")} if arxiv else set()
     extra = [m for m in arxiv_source.frame() if m["id"] not in have and m["doi"] not in known][:arxiv]
+    old, new = old[:RECHECK], [p for p in order if p not in have][:papers]
+    todo = old + s.choose_for_ai(new + [m["id"] for m in extra], old, s.budget.limit) + new  # rechecks read cached text, so they come on top
     batch, started = f"dev-{utc_now_iso()[:16]}", utc_now_iso()
     s.batch = batch
     total: Counter[str] = Counter()
-    note = dict(batch_id=batch, tier=TIER, institution_name="All institutions, most cited journals first", field_profile="all", total_target=len(todo) + len(extra), started_at=started)
+    note = dict(batch_id=batch, tier=TIER, institution_name="All institutions, highest priority first", field_profile="all", total_target=len(todo) + len(extra), started_at=started)
 
     def step(part: list[str], seen: int) -> None:
         total.update(s.many(part, local, ask))
@@ -286,7 +317,7 @@ def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = P
         seen = 0
         for n, part in enumerate(parts):
             while len(ahead) < 6 and n + len(ahead) < len(parts):
-                ahead.append(pmc.submit(fetch_articles, parts[n + len(ahead)]))
+                ahead.append(pmc.submit(collect, parts[n + len(ahead)]))
             seen += len(part)
             try:
                 ahead.popleft().result()

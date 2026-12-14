@@ -13,6 +13,7 @@ import html
 import os
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -27,6 +28,8 @@ USER_AGENT = "RIS-India/0.1 (research tool)"
 CACHE_DIR = Path(os.environ.get("RIS_PMC_CACHE", str(Path.home() / "risdata" / "raw" / "pmc_xml")))
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 PMCID_RE = re.compile(r"^PMC\d+$")
+BULK_URL = "https://pmc-oa-opendata.s3.amazonaws.com/"  # NCBI's open-access dataset on AWS, meant for bulk use
+_bulk_pool = ThreadPoolExecutor(16)  # threads start on first use
 PAPER_RE = re.compile(r"^(?:PMC\d+|arXiv:\d{4}\.\d{4,5})$")
 
 
@@ -86,6 +89,58 @@ def _article_pmcid(article: ET.Element) -> str:
     return ""
 
 
+def _store_article(pid: str, art: ET.Element) -> None:
+    tmp = cache_path(pid).with_suffix(f".tmp{threading.get_ident()}")
+    tmp.write_bytes(gzip.compress(ET.tostring(art, encoding="utf-8")))
+    tmp.replace(cache_path(pid))
+
+
+_bulk = threading.local()
+
+
+def _bulk_get(url: str, **kw: Any) -> requests.Response:
+    """One kept-open connection per thread, and a short wait before trying again: now and then a connection hangs."""
+    for attempt in range(3):
+        if not hasattr(_bulk, "session"):
+            _bulk.session = requests.Session()
+            _bulk.session.headers["User-Agent"] = USER_AGENT
+        try:
+            return _bulk.session.get(url, timeout=(4, 15), **kw)
+        except requests.RequestException:
+            del _bulk.session
+            if attempt == 2:
+                raise
+    raise AssertionError
+
+
+def _from_bulk(pid: str) -> bool:
+    """Latest version of one paper from NCBI's open-data bucket. False when it is not there."""
+    try:
+        r = _bulk_get(BULK_URL, params={"list-type": 2, "prefix": f"{pid}.", "delimiter": "/"})
+        versions = [int(v) for v in re.findall(rf"<Prefix>{pid}\.(\d+)/</Prefix>", r.text)] if r.status_code == 200 else []
+        if not versions:
+            return False
+        name = f"{pid}.{max(versions)}"
+        r = _bulk_get(f"{BULK_URL}{name}/{name}.xml")
+        if r.status_code != 200:
+            return False
+        root = ET.fromstring(r.content)
+    except (requests.RequestException, ET.ParseError):
+        return False
+    art = root if root.tag == "article" else next(root.iter("article"), None)
+    if art is None:
+        return False
+    _store_article(pid, art)
+    return True
+
+
+def fetch_bulk(pmcids: Iterable[str]) -> int:
+    """Cache papers from the bulk dataset, several at once. It has no request limit, unlike E-utilities."""
+    todo = [p for p in pmcids if PMCID_RE.match(p) and not cache_path(p).is_file()]
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    return sum(_bulk_pool.map(_from_bulk, todo))
+
+
 def fetch_articles(pmcids: Iterable[str], timeout: float = 90, tries: int = 3) -> int:
     """Fetch uncached PMCIDs in one E-utilities call and cache each article. Returns the number cached."""
     todo = [p for p in pmcids if PMCID_RE.match(p) and not cache_path(p).is_file()]
@@ -97,9 +152,7 @@ def fetch_articles(pmcids: Iterable[str], timeout: float = 90, tries: int = 3) -
     for art in ET.fromstring(r.content).iter("article"):
         pid = _article_pmcid(art)
         if pid in todo:
-            tmp = cache_path(pid).with_suffix(f".tmp{threading.get_ident()}")
-            tmp.write_bytes(gzip.compress(ET.tostring(art, encoding="utf-8")))
-            tmp.replace(cache_path(pid))
+            _store_article(pid, art)
             n += 1
     return n
 
