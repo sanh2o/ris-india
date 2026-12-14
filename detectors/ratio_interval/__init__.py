@@ -6,7 +6,7 @@ import re
 
 from detectors.common import Finding, p_z, plain, sentence_around, span
 
-NAME, VERSION, TIER = "ratio_interval", "0.1.0", "T1"
+NAME, VERSION, TIER = "ratio_interval", "0.1.1", "T1"
 MARGIN = 2.0  # the p implied by the interval must be past 0.05 by this factor
 _V = r"(\d{1,4}(?:\.\d+)?)"
 _RX = re.compile(
@@ -36,6 +36,8 @@ def run(paper) -> tuple[list[Finding], int]:
             _, est, lo, hi, op, p = m.groups()
             if float(lo) <= 0 or float(hi) <= float(lo):
                 continue
+            if any(float(lo) / k <= float(est) <= float(hi) / k for k in (10, 100, 1000)):
+                continue  # the interval is printed as percentages, or its decimal point was lost
             checked += 1
             e, l, h = span(est), span(lo), span(hi)
             claim, score = "", 0.0

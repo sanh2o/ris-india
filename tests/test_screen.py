@@ -47,6 +47,7 @@ class TestDetectors(unittest.TestCase):
     def test_ratios(self):
         self.assertTrue(flags(ratio_interval, "Women had higher odds (AOR: 1.6; 95% CI 1.1–1.3)."))
         self.assertTrue(flags(ratio_interval, "Smoking was linked to it (OR 1.50, 95% CI 0.60-3.75, p = 0.001)."))
+        self.assertFalse(flags(ratio_interval, "Mortality was lower (RR 0.87, 95% CI 78-97)."))
         self.assertFalse(flags(ratio_interval, "Women had higher odds (OR 1.60, 95% CI 1.10-2.33, p = 0.014)."))
 
     def test_references_and_phrases(self):

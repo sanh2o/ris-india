@@ -48,6 +48,7 @@ a { color: var(--teal); }
 #views button.theirs { color: var(--theirs); border-left: 6px double var(--line2); }
 #views button.theirs.on { color: #fff; }
 #scale-btn { min-height: 28px; padding: 0 4px; border: 0; background: none; color: var(--teal); text-decoration: underline; font-size: 14px; }
+#pop:has(.scale) { width: 420px; max-height: calc(100dvh - 24px); }
 #pop .scale { padding: 6px 8px; font-size: 14px; line-height: 1.5; }
 #pop .scale p { margin: 0 0 10px; }
 #pop .scale table { width: 100%; margin: 0 0 10px; border-collapse: collapse; }
