@@ -18,7 +18,7 @@ for p in (str(MAIN / "src"), str(MAIN)):
         sys.path.insert(0, p)
 
 from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
-from pipeline import ai_checks, paper_text, screen  # noqa: E402
+from pipeline import ai_checks, arxiv_source, paper_text, screen  # noqa: E402
 from pipeline.validate_detectors import doc  # noqa: E402
 
 
@@ -122,6 +122,29 @@ class TestRunner(unittest.TestCase):
                 c.execute("UPDATE papers SET state='HUMAN_REVIEWED' WHERE paper_id='PMC1'")
                 c.commit()
                 self.assertEqual(dict(go()), {"no_signal": 1})  # a paper a person has reviewed is left alone
+
+
+class TestSources(unittest.TestCase):
+    PAGE = ('<html><body><article class="ltx_document"><div class="ltx_authors">Jane Roe</div><div class="ltx_abstract"><p class="ltx_p">Short summary.</p></div>'
+            '<section id="S1" class="ltx_section"><h2 class="ltx_title">1 Results</h2>' + '<p class="ltx_p">The groups differed (t(28) = 1.20, p = 0.01), see <a href="#S1.T1">Table 1</a>.</p>' * 5 +
+            '<figure id="S1.T1" class="ltx_table"><figcaption><span class="ltx_tag">Table 1: </span>Counts</figcaption><table><tr><th>Item</th><td>5</td></tr></table></figure></section>'
+            '<ul><li class="ltx_bibitem">A. Writer, A study, <a href="https://doi.org/10.1/abc">doi:10.1000/abc</a></li></ul></article></body></html>')
+    META = {"id": "arXiv:2401.00001", "doi": "10.48550/arxiv.2401.00001", "title": "A title", "affiliations": ["IIT Bombay, India"], "subjects": ["Optics (physics.optics)"]}
+
+    def test_arxiv_page_becomes_a_paper(self):
+        paper = paper_text.Paper(arxiv_source.to_jats(self.PAGE, self.META), self.META["id"])
+        self.assertTrue(paper.has_text)
+        self.assertEqual([b["label"] for b in paper.blocks if b["t"] == "table"], ["Table 1"])
+        self.assertTrue(stats_recompute.run(paper)[0])
+        self.assertNotIn("Roe", json.dumps(paper.blocks))  # S1: no author names
+        self.assertNotIn("Writer", json.dumps(paper.blocks))
+        self.assertIsNone(arxiv_source.to_jats("<html><body><article class='ltx_document'><p>Only a stub.</p></article></body></html>", self.META))
+        self.assertIn("arxiv.org/html/2401.00001", paper_text.paper_url(self.META["id"]))
+
+    def test_most_cited_journals_come_first(self):
+        idx = {"journals": [["Low", 1.0], ["High", 9.0], ["Unranked", None]], "papers": {"PMC1": 0, "PMC2": 2, "PMC3": 1, "PMC4": 0}}
+        with patch.object(screen, "frame", lambda: {"order": ["PMC1", "PMC2", "PMC3", "PMC4"]}), patch.object(screen.journal_impact, "load", lambda: idx):
+            self.assertEqual(screen.queue(), ["PMC3", "PMC1", "PMC4", "PMC2"])
 
 
 if __name__ == "__main__":

@@ -55,17 +55,18 @@
           <div class="box ours"><h3>Found by our checks</h3><p>RIS-India software read the paper and flagged something that does not add up. No person has confirmed it, and it may be wrong.</p><p><b data-v="flagged"></b> papers flagged, out of <b data-v="screened"></b> checked. <b data-v="standing"></b> still stand after the second look.</p></div>
         </div>
         <p>No paper is counted twice. If a paper we checked already has a published notice, it is listed only under “Found by others”. So far that applies to <b data-v="overlap"></b> papers, and our checks had flagged <b data-v="overlap_flagged"></b> of them too.</p>
-        <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a random development sample used to build the method.</p>
+        <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a development sample used to build the method. It starts with the most cited journals, so it does not represent Indian research as a whole.</p>
         <div data-private><h3>From a row to the problem</h3>
         <ol>
           <li>The table opens on papers our checks flagged. Use the buttons above it for every paper we analysed, or for issues found by others. Click a row. The paper's own text opens at the place concerned.</li>
           <li>Pick another place from the list if there are several.</li>
-          <li>Open the same place in the published copy on PubMed Central, or read the notice itself.</li>
+          <li>Open the same place in the copy on PubMed Central or arXiv, or read the notice itself.</li>
         </ol></div>
       </section>
       <section id="ours"><h2>How our checks work</h2>
         <ol>
-          <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are put in a random order fixed by a published seed, and taken in batches from the top. <b data-v="collected"></b> have been collected.</li>
+          <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are taken from the most cited journals down. arXiv adds <b data-v="arxiv_listed"></b> papers whose record names an affiliation in India, newest first. <b data-v="collected"></b> papers have been collected from both.</li>
+          <li><b>Rank journals.</b> The official Impact Factor is licensed, so the order uses an open equivalent from OpenAlex: citations per paper over the last two years. Journals with fewer than 40 papers in two years are not ranked and come last. The first 2,626 papers were drawn at random, before this order was set.</li>
           <li><b>Parse and clean.</b> The structured text is split into sections, paragraphs, tables, figures and references. Symbols and number formats are made uniform. Authors' names are never read. Notices, editorials and papers without open text are set aside: <b data-v="not_checked"></b> so far.</li>
           <li><b>Check.</b> Six local programs and one AI check, listed below, look for things that do not add up.</li>
           <li><b>Second look.</b> A low-cost AI model (DeepSeek, through OpenRouter) reads each flag in context and looks for an ordinary reason. It must quote that reason word for word from the paper, or its answer is thrown out. It can lower a flag's severity but cannot remove it.</li>
@@ -74,6 +75,7 @@
         <h3>The checks, and how well each one works</h3>
         <p>Each check was tested on errors planted on purpose, and on correct results that should not be flagged.</p>
         <div class="scroll"><table><thead><tr><th>Check</th><th>What it looks for</th><th>Planted errors caught</th><th>Correct results flagged</th><th class="num">Papers checked</th><th class="num">Flagged</th></tr></thead><tbody id="t-checks"></tbody></table></div>
+        <p>The number checks need printed statistics, counts or ratios. Most arXiv papers in physics, mathematics and computing print none, so “nothing flagged” says less about them. <b data-v="arxiv_screened"></b> arXiv papers have been checked.</p>
         <h3>What the second look said</h3>
         <div class="scroll"><table><thead><tr><th>Verdict</th><th>Meaning</th><th class="num">Flags</th></tr></thead><tbody id="t-looks"></tbody></table></div>
         <p>Images are not checked yet. Journals cite duplicated or altered images in <b data-v="image_notices"></b> of the notices here, and our checks would miss every one of them.</p>
@@ -159,6 +161,7 @@
       </section>
       <section id="limits"><h2>Limits</h2>
         <ul>
+          <li>Only some arXiv records carry affiliations, so most Indian papers on arXiv are not listed yet. Open journals outside PubMed Central are not covered yet either.</li>
           <li>Open-access papers in the life sciences are over-represented among rows with an exact place, because PubMed Central is the text source.</li>
           <li>Issue types depend on Retraction Watch's tagging, and the field and institution columns come from matching free text. Some will be wrong.</li>
           <li>Place finding can miss unusual wording, or pick up a figure the notice mentions only in passing. Read the quote before relying on it.</li>

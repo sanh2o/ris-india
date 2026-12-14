@@ -18,7 +18,8 @@ SRC_DIR = Path(__file__).resolve().parents[2] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pipeline.paper_text import PMCID_RE, Paper, extract_mentions, ids_to_pmcid, load_article  # noqa: E402
+from pipeline import arxiv_source, journal_impact  # noqa: E402
+from pipeline.paper_text import PAPER_RE, Paper, extract_mentions, ids_to_pmcid, load_article, paper_url, site_name  # noqa: E402
 
 if str(SRC_DIR.parent) not in sys.path:
     sys.path.insert(0, str(SRC_DIR.parent))
@@ -76,7 +77,7 @@ FACETS = {
     "status": ("status", False), "source": ("source", False), "text": ("text", False),
 }
 TEXT_FILTERS = ("title", "journal", "institution")
-SORTS = ("degree", "issue", "where", "title", "journal", "field", "institution", "tier", "year", "status", "date", "source", "text")
+SORTS = ("degree", "issue", "where", "title", "journal", "impact", "field", "institution", "tier", "year", "status", "date", "source", "text")
 
 
 def _rows(db: Path, sql: str, args: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
@@ -136,7 +137,7 @@ class IssueStore:
             issues = json.loads(r["issue_types_json"])
             out.append(self._finish({
                 **degree(issues, len(mine), r["notice_type"], OUTCOME_POINTS.get(r["notice_type"], 0)),
-                "key": f"rw:{r['record_id']}", "source": SOURCE_NOTICE, "title": r["title"], "doi": r["doi"], "journal": r["journal"],
+                "key": f"rw:{r['record_id']}", "source": SOURCE_NOTICE, "title": r["title"], "doi": r["doi"], "journal": r["journal"], "impact": None,
                 "publisher": r["publisher"], "view": "notices", "_pmcid": r["pmcid"], "claim": "", "also_notice": "", "also_ours": "", "year": r["year"], "field": FIELD_NAMES.get(r["field_profile"], "Other"), "tier": r["tier"],
                 "institution": r["institution"], "issues": issues, "issue_text": ", ".join(issues), **self._places(mine),
                 "status": r["notice_type"], "date": r["notice_date"], "text": "Full text" if r["has_text"] else "No open text",
@@ -147,6 +148,8 @@ class IssueStore:
         found: dict[str, list[sqlite3.Row]] = {}
         for f in _rows(self.pipeline_db, "SELECT paper_id, finding_type, location, source_context_json FROM findings ORDER BY tier, finding_id"):
             found.setdefault(f["paper_id"], []).append(f)
+        idx = journal_impact.load()
+        impact = lambda pid: idx["journals"][idx["papers"][pid]][1] if pid in idx["papers"] else None
         out = []
         for p in _rows(self.pipeline_db, "SELECT * FROM papers"):
             fs = found.get(p["paper_id"], [])
@@ -162,7 +165,7 @@ class IssueStore:
                 rated = {"degree": "None" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "Not rated", "points": -1, "degree_parts": []}
             out.append(self._finish({
                 **rated,
-                "key": f"ris:{p['paper_id']}", "source": SOURCE_SCREEN, "title": p["title"] or p["paper_id"], "doi": p["doi"], "journal": p["venue"] or "",
+                "key": f"ris:{p['paper_id']}", "source": SOURCE_SCREEN, "title": p["title"] or p["paper_id"], "doi": p["doi"], "journal": p["venue"] or "", "impact": impact(p["paper_id"]),
                 "publisher": "", "view": "both" if (notice := notices.get((p["doi"] or "").lower()) or notices.get(p["paper_id"], "")) else "ours" if fs and p["state"] != "DISMISSED" else "clean" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "unread",
                 "claim": next((c["claim"] for f, c in zip(fs, ctx) if f in standing and c.get("claim")), ctx[0].get("claim", "") if ctx else ""), "also_notice": notice, "also_ours": "", "year": p["year"], "field": FIELD_NAMES.get(p["field_profile"], "Other"), "tier": p["tier"] or "Other",
                 "institution": p["institution_name"] or "", "issues": issues, "issue_text": ", ".join(issues),
@@ -242,7 +245,7 @@ class IssueStore:
         else:
             blank = [r for r in hits if r[col] in (None, "")]  # blanks stay last in both directions
             full = [r for r in hits if r[col] not in (None, "")]
-            full.sort(key=lambda r: r[col] if isinstance(r[col], int) else r[col].lower(), reverse=desc)
+            full.sort(key=lambda r: r[col] if isinstance(r[col], (int, float)) else r[col].lower(), reverse=desc)
             hits = full + blank
 
         offset = max(int(one("offset", "0") or 0), 0)
@@ -291,6 +294,7 @@ class IssueStore:
         frame = SRC_DIR.parent / "data" / "interim" / "frame_development.json.gz"
         valid = SRC_DIR.parent / "data" / "public" / "detector_validation.json"
         return {
+            "arxiv_listed": len(arxiv_source.frame()), "arxiv_screened": sum(r["view"] in ("ours", "clean") and r["key"].startswith("ris:arXiv:") for r in mine),
             "collected": len(everything), "overlap": len(everything) - len(mine), "overlap_flagged": sum(r["view"] == "both" and bool(r["claim"]) for r in everything),
             "own_degrees": [[name, sum(r["view"] == "ours" and r["degree"] == name for r in mine)] for _, name in DEGREES], "screened": done, "flagged": sum(r["view"] == "ours" for r in mine), "standing": sum(r["view"] == "ours" and r["status"] != "Flag explained on second look" for r in mine), "nothing_flagged": sum(r["view"] == "clean" for r in mine),
             "not_checked": len(mine) - done, "second_look": dict(looks), "frame": self._frame_size(frame), "person_reviewed": sum(r["status"] in list(STATES.values())[6:] for r in mine),
@@ -328,7 +332,7 @@ class IssueStore:
                            for x in _rows(self.issues_db, "SELECT * FROM locations WHERE record_id = ? ORDER BY ord", (rid,))],
             )
         else:
-            out.update(pmcid=rid if PMCID_RE.match(rid) else "", reasons=[], links=[], notice_text="", notice_url="", has_text=bool(row["doi"]) or bool(PMCID_RE.match(rid)), locations=self._screen_locations(rid))
+            out.update(pmcid=rid if PAPER_RE.match(rid) else "", reasons=[], links=[], notice_text="", notice_url="", has_text=bool(row["doi"]) or bool(PAPER_RE.match(rid)), locations=self._screen_locations(rid))
         return out
 
     def _screen_locations(self, paper_id: str) -> list[dict[str, Any]]:
@@ -382,9 +386,9 @@ class IssueStore:
         resolved = []
         for loc in d["locations"]:
             if loc["kind"] == "finding" and (b := self._flagged_block(paper, loc)):
-                loc = {**loc, "status": "located", "block": b["k"], "section": b["section"], "section_type": b["section_type"], "url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/" + (f"#{b['id']}" if b.get("id") else "")}
+                loc = {**loc, "status": "located", "block": b["k"], "section": b["section"], "section_type": b["section_type"], "url": paper_url(pmcid) + (f"#{b['id']}" if b.get("id") else "")}
             elif loc["kind"] == "finding":
                 hits = [h for m in extract_mentions(loc["label"]) if (h := paper.locate(m))["status"] == "located"]
                 loc = {**loc, **(hits[0] if hits else {"status": "not_in_text"})}
             resolved.append(loc)
-        return {"available": True, "pmcid": pmcid, "url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/", "blocks": paper.blocks, "locations": resolved}
+        return {"available": True, "pmcid": pmcid, "site": site_name(pmcid), "url": paper_url(pmcid), "blocks": paper.blocks, "locations": resolved}

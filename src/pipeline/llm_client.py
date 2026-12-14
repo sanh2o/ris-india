@@ -13,6 +13,8 @@ from __future__ import annotations
 import argparse
 import csv
 import fcntl
+import threading
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -116,6 +118,19 @@ def _month_spend_usd(spend_csv: Path, month_prefix: str) -> Decimal:
     return total
 
 
+RESERVE_USD = Decimal("0.01")  # more than any one request allowed here can cost
+_flight_lock = threading.Lock()
+_in_flight = 0
+
+
+@contextmanager
+def _locked(spend_csv: Path):
+    with spend_csv.open("r+", encoding="utf-8", newline="") as ledger:
+        fcntl.flock(ledger, fcntl.LOCK_EX)
+        yield ledger
+        ledger.flush()
+
+
 def call_openrouter(
     messages: list[dict[str, str]],
     task: str,
@@ -150,8 +165,10 @@ def call_openrouter(
     cache_file = cache_dir / f"{digest}.json"
     _ensure_spend_csv(spend_csv)
 
-    with spend_csv.open("r+", encoding="utf-8", newline="") as ledger:
-        fcntl.flock(ledger, fcntl.LOCK_EX)
+    # The ledger is locked to check the cap and again to record the cost, not during the request, so calls can run side
+    # by side. Each call in flight counts as RESERVE_USD against the cap until its real cost is written down.
+    global _in_flight
+    with _flight_lock, _locked(spend_csv):
         if cache_file.is_file():
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
             resp = dict(cached["response"])
@@ -166,16 +183,21 @@ def call_openrouter(
 
         now = datetime.now(timezone.utc)
         now_iso = now.strftime("%Y-%m-%dT%H:%M:%SZ")
-        month_prefix = now.strftime("%Y-%m")
-        spent = _month_spend_usd(spend_csv, month_prefix)
-        if spent >= monthly_cap_usd:
+        spent = _month_spend_usd(spend_csv, now.strftime("%Y-%m"))
+        if spent + RESERVE_USD * _in_flight >= monthly_cap_usd:
             raise LLMBudgetOrPolicyError(
                 f"Monthly OpenRouter cap reached: ${spent} >= ${monthly_cap_usd}"
             )
-
         secret = load_openrouter_key(env_file=env_file)
-        post_fn = http_post or requests.post
-        r = post_fn(
+        _in_flight += 1
+
+    def record(row: list[Any]) -> None:
+        with _locked(spend_csv) as ledger:
+            ledger.seek(0, 2)
+            csv.writer(ledger, lineterminator="\n").writerow([now_iso, session, *row])
+
+    try:
+        r = (http_post or requests.post)(
             OPENROUTER_URL,
             headers={"Authorization": f"Bearer {secret}"},
             json=body,
@@ -183,20 +205,15 @@ def call_openrouter(
             allow_redirects=False,
         )
         if r.status_code != 200:
-            ledger.seek(0, 2)
-            csv.writer(ledger, lineterminator="\n").writerow(
-                [now_iso, session, model, task, 0, 0, "0", "false", f"http_{r.status_code}_{digest[:10]}"]
-            )
-            ledger.flush()
+            record([model, task, 0, 0, "0", "false", f"http_{r.status_code}_{digest[:10]}"])
             raise LLMBudgetOrPolicyError(
                 f"OpenRouter rejected request with HTTP {r.status_code} (digest={digest[:12]})"
             )
 
         data = r.json()
         usage = data.get("usage") or {}
-        in_tok = int(usage.get("prompt_tokens") or 0)
-        out_tok = int(usage.get("completion_tokens") or 0)
         cost = Decimal(str(usage.get("cost") if usage.get("cost") is not None else "0"))
+        record([data.get("model", model), task, int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0), f"{cost:.8f}", "false", f"digest={digest[:12]}"])
         msg = data["choices"][0]["message"]
         result = {
             "content": msg.get("content", ""),
@@ -207,16 +224,16 @@ def call_openrouter(
             "cache_hit": False,
             "digest": digest,
         }
-        cache_file.write_text(
+        tmp = cache_file.with_suffix(f".tmp{threading.get_ident()}")
+        tmp.write_text(
             json.dumps({"digest": digest, "request": body, "response": result}, indent=2) + "\n",
             encoding="utf-8",
         )
-        ledger.seek(0, 2)
-        csv.writer(ledger, lineterminator="\n").writerow(
-            [now_iso, session, result["model"], task, in_tok, out_tok, f"{cost:.8f}", "false", f"digest={digest[:12]}"]
-        )
-        ledger.flush()
+        tmp.replace(cache_file)
         return result
+    finally:
+        with _flight_lock:
+            _in_flight -= 1
 
 
 def main() -> int:

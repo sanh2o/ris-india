@@ -2,10 +2,11 @@
 """RIS-India's own screen: collect, parse, clean, check, second look, store.
 
   screen.py frame              list every open-access PubMed Central paper with an affiliation in India, 2015-2025
-  screen.py run --papers 500   take the next papers in a fixed random order through every step
+  screen.py run --papers 500   take the next papers through every step
   screen.py status             counts so far
 
-This is the DEVELOPMENT corpus: a fixed-seed random draw used to build and test the detectors. The preregistered
+This is the DEVELOPMENT corpus, used to build and test the detectors. The first 2,626 papers were a fixed-seed random
+draw; since 2026-12-14 papers are taken from the most cited journals down, plus a share from arXiv. The preregistered
 Tier A/B/C sample is not touched until that plan is frozen, and papers seen here can be excluded from it.
 """
 from __future__ import annotations
@@ -16,12 +17,15 @@ import fcntl
 import gzip
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
 import sys
 import time
-from collections import Counter
+from collections import Counter, deque
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Any, Optional
 
@@ -32,8 +36,8 @@ for p in (str(MAIN_DIR / "src"), str(MAIN_DIR)):
 
 from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
 from detectors.common import Finding  # noqa: E402
-from pipeline import ai_checks  # noqa: E402
-from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, http_get, load_article, node_text  # noqa: E402
+from pipeline import ai_checks, arxiv_source, journal_impact  # noqa: E402
+from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, http_get, load_article, node_text, paper_url, site_name  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH, add_finding, connect_rw, init_db, log_event, upsert_batch, upsert_paper, utc_now_iso  # noqa: E402
 from state_machine import validate_transition  # noqa: E402
 
@@ -44,6 +48,8 @@ SEED = "ris-india-development-2026"
 YEARS = range(2015, 2026)
 TIER = "Development"
 FETCH = 40
+WORKERS = max(1, (os.cpu_count() or 2) - 4)  # leaves cores for everything else this machine runs
+AI_CALLS = 12  # OpenRouter requests side by side
 DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
 LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases)
 VERSIONS = {d.NAME: d.VERSION for d in (*LOCAL, text_overlap, ai_checks)}
@@ -87,6 +93,16 @@ def frame() -> dict[str, Any]:
     return json.loads(gzip.decompress(FRAME.read_bytes()))
 
 
+RECHECK = 6000  # most papers rechecked in one run after a detector changes
+
+
+def queue() -> list[str]:
+    """PubMed Central papers by journal impact, highest first, in the seeded random order within a journal's level."""
+    order, idx = frame()["order"], journal_impact.load()
+    value = [j[1] or 0 for j in idx["journals"]]
+    return sorted(order, key=lambda p: -value[idx["papers"][p]] if p in idx["papers"] else 0)
+
+
 # ---------------------------------------------------------------- parse and clean
 
 def describe(article, paper: Paper) -> dict[str, Any]:
@@ -122,6 +138,29 @@ def field_of(journal: str, title: str, subjects: str) -> str:
 
 # ---------------------------------------------------------------- check
 
+def local_checks(pmcid: str) -> dict[str, Any] | str:
+    """Parse one cached paper and run the checks that need nothing else. Runs in a worker process; an error comes back as text."""
+    try:
+        article = load_article(pmcid)
+        base: dict[str, Any] = {"paper_id": pmcid, "tier": TIER}
+        if article is None:
+            return {"base": base, "why": "fetch_blocked"}
+        paper = Paper(article, pmcid)
+        base.update(describe(article, paper))
+        lang = (article.get("{http://www.w3.org/XML/1998/namespace}lang") or "en")[:2].lower()
+        why = "no_oa" if not paper.has_text else "non_english" if lang != "en" else "unsupported_field" if article.get("article-type", "other") not in TYPES else ""
+        if why:
+            return {"base": base, "why": why}
+        findings: list[Finding] = []
+        checked: dict[str, int] = {}
+        for d in LOCAL:
+            got, checked[d.NAME] = d.run(paper)
+            findings += got
+        return {"base": base, "paper": paper, "findings": findings, "checked": checked}
+    except Exception as exc:
+        return f"{type(exc).__name__}: {str(exc)[:160]}"
+
+
 class Screen:
     def __init__(self, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, ai_usd: float = 0.0) -> None:
         init_db(db)
@@ -131,59 +170,80 @@ class Screen:
         self.budget = ai_checks.Budget(ai_usd * 0.8)  # reading abstracts against results
         self.second = ai_checks.Budget(ai_usd * 0.2)  # kept back so every flag gets its second look
         self.stats: Counter[str] = Counter()
+        self.batch = ""
 
     def _move(self, pid: str, now: str, to: str) -> str:
         validate_transition(pid, now, to, MAIN_DIR / "approvals")
         return to
 
-    def one(self, pmcid: str) -> str:
-        article = load_article(pmcid)
-        base: dict[str, Any] = {"paper_id": pmcid, "tier": TIER}
-        if article is None:
-            upsert_paper(self.db, **base, state=self._move(pmcid, "QUEUED", "NOT_SCREENED:fetch_blocked"))
-            return "not_screened"
-        paper = Paper(article, pmcid)
-        base.update(describe(article, paper))
-        state = self._move(pmcid, "QUEUED", "FETCHED")
-        lang = (article.get("{http://www.w3.org/XML/1998/namespace}lang") or "en")[:2].lower()
-        why = "no_oa" if not paper.has_text else "non_english" if lang != "en" else "unsupported_field" if article.get("article-type", "other") not in TYPES else ""
-        if why:
-            upsert_paper(self.db, **base, state=self._move(pmcid, state, f"NOT_SCREENED:{why}"), oa_source="" if why == "no_oa" else "PubMed Central")
-            return "not_screened"
+    def many(self, ids: list[str], local, ask) -> Counter:
+        """Take papers through every step. `local` and `ask` are map functions: processes for the checks, threads for the AI.
 
-        findings: list[Finding] = []
-        checked: dict[str, int] = {}
-        for d in LOCAL:
-            got, n = d.run(paper)
-            findings += got
-            checked[d.NAME] = n
-        got, checked[text_overlap.NAME] = text_overlap.run(paper, self.prints, lambda i: Paper(a, i) if (a := load_article(i)) is not None else None)
-        findings += got
-        flags = []
-        ai = ai_checks.number_mismatch(paper, self.budget) if self.budget.limit else None
-        if ai is None:
-            flags.append("number_mismatch not run")
-        else:
-            findings += ai
+        Only this thread touches the databases, and papers are stored in the order given."""
+        done: Counter[str] = Counter()
+        ready = []
+        for pid, got in zip(ids, local(local_checks, ids)):
+            try:
+                if isinstance(got, str):
+                    raise RuntimeError(got)
+                if got.get("why"):
+                    self._set_aside(pid, got)
+                    done["not_screened"] += 1
+                    continue
+                more, got["checked"][text_overlap.NAME] = text_overlap.run(got["paper"], self.prints, lambda i: Paper(a, i) if (a := load_article(i)) is not None else None)
+                got["findings"] += more
+                ready.append((pid, got))
+            except Exception as exc:
+                self._failed(pid, exc, done)
+        for (pid, got), answer in zip(ready, ask(self._ask, [g for _, g in ready])):
+            try:
+                if isinstance(answer, Exception):
+                    raise answer
+                self._store(pid, got, *answer)
+                done["flagged" if got["findings"] else "no_signal"] += 1
+            except Exception as exc:
+                self._failed(pid, exc, done)
+        return done
+
+    def _failed(self, pid: str, exc: Exception, done: Counter) -> None:
+        done["error"] += 1
+        log_event(self.db, event_type="screen_error", batch_label=self.batch, tier=TIER, paper_id=pid, detail=f"{type(exc).__name__}: {str(exc)[:160]}", level="error")
+
+    def _set_aside(self, pid: str, got: dict[str, Any]) -> None:
+        why = got["why"]
+        state = "QUEUED" if why == "fetch_blocked" else self._move(pid, "QUEUED", "FETCHED")
+        upsert_paper(self.db, **got["base"], state=self._move(pid, state, f"NOT_SCREENED:{why}"), oa_source="" if why in ("no_oa", "fetch_blocked") else site_name(pid))
+
+    def _ask(self, got: dict[str, Any]):
+        """The AI steps for one paper: (abstract check ran, verdicts on the flags)."""
+        try:
+            ai = ai_checks.number_mismatch(got["paper"], self.budget) if self.budget.limit else None
+            got["findings"] += ai or []
+            return ai is not None, ai_checks.second_look(got["paper"], got["findings"], self.second) if got["findings"] and self.second.limit else None
+        except Exception as exc:
+            return exc
+
+    def _store(self, pmcid: str, got: dict[str, Any], ai_ran: bool, looks: Optional[list[dict[str, str]]]) -> None:
+        paper, findings, checked = got["paper"], got["findings"], got["checked"]
+        flags = [] if ai_ran else ["number_mismatch not run"]
+        if ai_ran:
             checked[ai_checks.NAME] = 1
-        state = self._move(pmcid, state, "SCREENED")
+        state = self._move(pmcid, self._move(pmcid, "QUEUED", "FETCHED"), "SCREENED")
         state = self._move(pmcid, state, "CANDIDATE" if findings else "NO_SIGNAL")
-        looks = ai_checks.second_look(paper, findings, self.second) if findings and self.second.limit else None
         if looks is not None:
             state = self._move(pmcid, state, "AGENT_TRIAGED")
 
         self.db.execute("DELETE FROM findings WHERE paper_id = ?", (pmcid,))
         run = [n for n in VERSIONS if n in checked]
-        upsert_paper(self.db, **base, state=state, detectors_run=run, highest_signal_tier=min((f.tier for f in findings), default=""), findings_count=len(findings),
-                     max_score_ratio=max((f.score / f.threshold for f in findings if f.threshold), default=0.0), oa_source="PubMed Central", screened_at=utc_now_iso(),
+        upsert_paper(self.db, **got["base"], state=state, detectors_run=run, highest_signal_tier=min((f.tier for f in findings), default=""), findings_count=len(findings),
+                     max_score_ratio=max((f.score / f.threshold for f in findings if f.threshold), default=0.0), oa_source=site_name(pmcid), screened_at=utc_now_iso(),
                      detector_versions={n: VERSIONS[n] for n in run}, coverage_flags=flags + [f"{n} checked {c}" for n, c in checked.items()])
         where = {b["k"]: b for b in paper.blocks}
         for i, f in enumerate(findings):
             add_finding(self.db, finding_id=f"{pmcid}-{i + 1}", paper_id=pmcid, finding_type=f.kind, detector_name=f.detector, detector_version=f.version, tier=f.tier, score=f.score, threshold=f.threshold,
                         location=f.label, review_state="AGENT_TRIAGED" if looks else "CANDIDATE", evidence=f.evidence,
-                        source_context={"block": f.block, "section": where[f.block]["section"], "section_type": where[f.block]["section_type"], "quote": f.quote[:900], "claim": f.claim, "second_look": looks[i] if looks else None, "oa_url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"})
+                        source_context={"block": f.block, "section": where[f.block]["section"], "section_type": where[f.block]["section_type"], "quote": f.quote[:900], "claim": f.claim, "second_look": looks[i] if looks else None, "oa_url": paper_url(pmcid)})
             self.stats[f.detector] += 1
-        return "flagged" if findings else "no_signal"
 
     def redo(self) -> list[str]:
         """Papers checked with an older detector version. Papers a person has reviewed are never redone."""
@@ -191,42 +251,76 @@ class Screen:
         return [r["paper_id"] for r in self.db.execute(q, (TIER, *OPEN_STATES)) if any(VERSIONS.get(k) != v for k, v in json.loads(r["v"]).items())]
 
 
-def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, order: Optional[list[str]] = None, quiet: bool = False) -> Counter:
+def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, order: Optional[list[str]] = None, quiet: bool = False, arxiv: int = 0, workers: int = 0) -> Counter:
     free = shutil.disk_usage(MAIN_DIR).free / 1e9
     if free < DISK_FLOOR_GB:
         raise SystemExit(f"Stopped: {free:.0f} GB free is under the {DISK_FLOOR_GB} GB floor")
     s = Screen(db, prints, ai_usd)
-    order = order if order is not None else frame()["order"]
+    order = order if order is not None else queue()
     have = {r[0] for r in s.db.execute("SELECT paper_id FROM papers")}
     old = s.redo()
-    todo = old[:papers] + [p for p in order if p not in have][:max(0, papers - len(old))]
+    todo = old[:RECHECK] + [p for p in order if p not in have][:papers]  # rechecks read cached text, so they come on top
+    known = {r[0] for r in s.db.execute("SELECT doi FROM papers WHERE doi != ''")} if arxiv else set()
+    extra = [m for m in arxiv_source.frame() if m["id"] not in have and m["doi"] not in known][:arxiv]
     batch, started = f"dev-{utc_now_iso()[:16]}", utc_now_iso()
+    s.batch = batch
     total: Counter[str] = Counter()
-    note = dict(batch_id=batch, tier=TIER, institution_name="Random draw, all institutions", field_profile="all", total_target=len(todo), started_at=started)
-    for a in range(0, len(todo), FETCH):
-        part = todo[a:a + FETCH]
-        try:
-            fetch_articles(part)
-        except Exception as exc:  # leave these unrecorded so the next run takes them again
-            total["fetch_failed"] += len(part)
-            log_event(s.db, event_type="fetch_failed", batch_label=batch, tier=TIER, detail=f"{len(part)} papers: {str(exc)[:160]}", level="warning")
-            s.db.commit()
-            if total["fetch_failed"] >= 5 * FETCH:
-                break
-            continue
-        for p in part:
-            try:
-                total[s.one(p)] += 1
-            except Exception as exc:
-                total["error"] += 1
-                log_event(s.db, event_type="screen_error", batch_label=batch, tier=TIER, paper_id=p, detail=f"{type(exc).__name__}: {str(exc)[:160]}", level="error")
-        upsert_batch(s.db, **note, status="running", processed=a + len(part))
+    note = dict(batch_id=batch, tier=TIER, institution_name="All institutions, most cited journals first", field_profile="all", total_target=len(todo) + len(extra), started_at=started)
+
+    def step(part: list[str], seen: int) -> None:
+        total.update(s.many(part, local, ask))
+        upsert_batch(s.db, **note, status="running", processed=seen)
         s.db.commit()
         s.prints.commit()
         if not quiet:
-            print(f"{a + len(part)}/{len(todo)} {dict(total)} ai ${s.budget.usd + s.second.usd:.4f}", flush=True)
-    upsert_batch(s.db, **note, status="done", processed=len(todo))
-    summary = f"{len(todo)} papers: {total['no_signal']} no signal, {total['flagged']} flagged, {total['not_screened']} not screened, {total['error']} errors, {total['fetch_failed']} fetch failures; AI {s.budget.calls + s.second.calls} calls ${s.budget.usd + s.second.usd:.4f}, {s.budget.errors + s.second.errors} errors, {s.budget.cut_off + s.second.cut_off} cut off"
+            print(f"{seen}/{len(todo) + len(extra)} {dict(total)} ai ${s.budget.usd + s.second.usd:.4f}", flush=True)
+
+    with ProcessPoolExecutor(workers or 1, mp_context=get_context("fork")) as cores, ThreadPoolExecutor(AI_CALLS) as calls, ThreadPoolExecutor(2) as pmc, ThreadPoolExecutor(1) as arx:
+        if workers:
+            list(cores.map(abs, range(workers)))  # start the processes before any thread exists
+        local = (lambda f, x: cores.map(f, x, chunksize=4)) if workers else map
+        ask = calls.map
+        pages = [arx.submit(arxiv_source.fetch, m) for m in extra]  # one request every 15 seconds, as arXiv asks, while the rest goes on
+        parts = [todo[a:a + FETCH] for a in range(0, len(todo), FETCH)]
+        ahead: deque = deque()
+        seen = 0
+        for n, part in enumerate(parts):
+            while len(ahead) < 6 and n + len(ahead) < len(parts):
+                ahead.append(pmc.submit(fetch_articles, parts[n + len(ahead)]))
+            seen += len(part)
+            try:
+                ahead.popleft().result()
+            except Exception as exc:  # leave these unrecorded so the next run takes them again
+                total["fetch_failed"] += len(part)
+                log_event(s.db, event_type="fetch_failed", batch_label=batch, tier=TIER, detail=f"{len(part)} papers: {str(exc)[:160]}", level="warning")
+                s.db.commit()
+                if total["fetch_failed"] >= 5 * FETCH:
+                    for f in ahead:
+                        f.cancel()
+                    break
+                continue
+            step(part, seen)
+        group: list[str] = []
+        refused = 0
+        for n, (m, page) in enumerate(zip(extra, pages), 1):
+            try:
+                page.result()
+                group.append(m["id"])
+            except Exception as exc:
+                refused += 1
+                total["fetch_failed"] += 1
+                log_event(s.db, event_type="fetch_failed", batch_label=batch, tier=TIER, paper_id=m["id"], detail=str(exc)[:160], level="warning")
+                if refused >= 5:  # arXiv is turning us away: stop asking
+                    for f in pages:
+                        f.cancel()
+                    break
+            if len(group) == 20 or n == len(extra):
+                step(group, len(todo) + n)
+                group = []
+        if group:
+            step(group, len(todo) + n)
+    upsert_batch(s.db, **note, status="done", processed=len(todo) + len(extra))
+    summary = f"{len(todo) + len(extra)} papers ({len(extra)} from arXiv): {total['no_signal']} no signal, {total['flagged']} flagged, {total['not_screened']} not screened, {total['error']} errors, {total['fetch_failed']} fetch failures; AI {s.budget.calls + s.second.calls} calls ${s.budget.usd + s.second.usd:.4f}, {s.budget.errors + s.second.errors} errors, {s.budget.cut_off + s.second.cut_off} cut off"
     log_event(s.db, event_type="batch_done", batch_label=batch, tier=TIER, detail=summary)
     s.db.commit()
     print(summary, dict(s.stats), s.budget.last_error or s.second.last_error, flush=True)
@@ -239,6 +333,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=("frame", "run", "status"))
     ap.add_argument("--papers", type=int, default=100)
+    ap.add_argument("--arxiv", type=int, default=0, help="also take this many arXiv papers, 15 seconds each")
     ap.add_argument("--ai-usd", type=float, default=0.0, help="most to spend on OpenRouter in this run; 0 means local detectors only")
     a = ap.parse_args()
     if a.step == "frame":
@@ -255,7 +350,7 @@ def main() -> int:
                 print("Another run is in progress")
                 return 0
             t = time.time()
-            run(a.papers, a.ai_usd)
+            run(a.papers, a.ai_usd, arxiv=a.arxiv, workers=WORKERS)
             print(f"{time.time() - t:.0f} s")
     return 0
 

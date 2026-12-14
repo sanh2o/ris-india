@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from typing import Any, Optional
 
 import requests
@@ -28,6 +29,7 @@ class Budget:
 
     def __init__(self, usd: float) -> None:
         self.limit, self.usd, self.calls, self.errors, self.cut_off, self.last_error = usd, 0.0, 0, 0, 0, ""
+        self._lock = threading.Lock()  # calls run side by side
 
     @property
     def left(self) -> bool:
@@ -39,14 +41,17 @@ class Budget:
         try:
             r = call_openrouter([{"role": "system", "content": system}, {"role": "user", "content": user}], task=task, session="screen", max_tokens=3000, live=True, reasoning=reasoning)
         except (LLMBudgetOrPolicyError, requests.RequestException, KeyError, ValueError) as exc:
-            self.errors += 1
-            self.last_error = str(exc)[:200]
+            with self._lock:
+                self.errors += 1
+                self.last_error = str(exc)[:200]
             return None
         if not r["cache_hit"]:
-            self.calls += 1
-            self.usd += float((r.get("usage") or {}).get("cost") or 0)
+            with self._lock:
+                self.calls += 1
+                self.usd += float((r.get("usage") or {}).get("cost") or 0)
         if r.get("finish_reason") == "length":
-            self.cut_off += 1
+            with self._lock:
+                self.cut_off += 1
         try:
             out = json.loads(r.get("content") or "")
         except ValueError:

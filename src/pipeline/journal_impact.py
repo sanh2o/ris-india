@@ -13,6 +13,7 @@ import io
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 import requests
@@ -25,15 +26,21 @@ from pipeline.paper_text import CACHE_DIR, USER_AGENT  # noqa: E402
 
 RAW = CACHE_DIR.parent / "journals"
 INDEX = MAIN_DIR / "data" / "interim" / "journal_impact.json.gz"
+DOIS = INDEX.with_name("frame_dois.txt.gz")  # to skip an arXiv paper whose published version is in the PubMed Central list
 BULK = "https://openalex.s3.amazonaws.com/data/jsonl/sources/"
 PMC_IDS = "https://ftp.ncbi.nlm.nih.gov/pub/pmc/PMC-ids.csv.gz"
-MIN_PAPERS = 100  # a journal with fewer papers can show a wild average
+MIN_RECENT = 40  # papers in the last two full years; with fewer, one much-cited paper gives a wild average
 
 
 def get(url: str) -> bytes:
     r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=180)
     r.raise_for_status()
     return r.content
+
+
+def _recent(source: dict) -> int:
+    year = date.today().year
+    return sum(y.get("works_count") or 0 for y in source.get("counts_by_year") or [] if year - 2 <= y.get("year", 0) < year)
 
 
 def impact_by_issn() -> dict[str, list]:
@@ -44,7 +51,7 @@ def impact_by_issn() -> dict[str, list]:
         keep = []
         for line in io.TextIOWrapper(io.BytesIO(gzip.decompress(get(entry["url"].replace("s3://openalex/", "https://openalex.s3.amazonaws.com/")))), encoding="utf-8"):
             s = json.loads(line)
-            if s.get("type") == "journal" and s.get("issn") and (s.get("works_count") or 0) >= MIN_PAPERS:
+            if s.get("type") == "journal" and s.get("issn") and _recent(s) >= MIN_RECENT:
                 keep.append({"issn": s["issn"], "name": s["display_name"], "impact": (s.get("summary_stats") or {}).get("2yr_mean_citedness") or 0})
         return keep
 
@@ -68,6 +75,7 @@ def build(wanted: set[str]) -> dict:
     journals: list[list] = []
     number: dict[str, int] = {}
     papers: dict[str, int] = {}
+    dois: dict[str, str] = {}
     with gzip.open(ids, "rt", encoding="utf-8", errors="replace", newline="") as f:
         for r in csv.DictReader(f):
             if r["PMCID"] not in wanted:
@@ -78,13 +86,20 @@ def build(wanted: set[str]) -> dict:
                 number[key] = len(journals)
                 journals.append([key, hit[0] if hit else None])
             papers[r["PMCID"]] = number[key]
+            if r["DOI"]:
+                dois[r["DOI"].lower()] = r["PMCID"]
     out = {"journals": journals, "papers": papers}
+    DOIS.write_bytes(gzip.compress("\n".join(dois).encode()))
     INDEX.write_bytes(gzip.compress(json.dumps(out).encode()))
     return out
 
 
 def load() -> dict:
     return json.loads(gzip.decompress(INDEX.read_bytes())) if INDEX.is_file() else {"journals": [], "papers": {}}
+
+
+def frame_dois() -> set[str]:
+    return set(gzip.decompress(DOIS.read_bytes()).decode().split("\n")) if DOIS.is_file() else set()
 
 
 if __name__ == "__main__":

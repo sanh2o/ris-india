@@ -1,52 +1,52 @@
 {
-  "updated_utc": "2026-12-14T20:38:23Z",
+  "updated_utc": "2026-12-14T20:51:57Z",
   "frame": 242564,
-  "collected": 2642,
-  "screened": 2294,
-  "flagged": 54,
-  "standing": 44,
-  "nothing_flagged": 2240,
-  "not_checked": 338,
+  "collected": 3062,
+  "screened": 2654,
+  "flagged": 61,
+  "standing": 50,
+  "nothing_flagged": 2593,
+  "not_checked": 398,
   "second_look": {
-    "holds": 54,
-    "misread": 12,
-    "explained": 4
+    "holds": 60,
+    "explained": 4,
+    "misread": 13
   },
   "checks": [
     {
       "name": "stats_recompute",
       "flagged": 2,
-      "checked": 2294
+      "checked": 2654
     },
     {
       "name": "count_percent",
       "flagged": 9,
-      "checked": 2294
+      "checked": 2654
     },
     {
       "name": "ratio_interval",
       "flagged": 4,
-      "checked": 2294
+      "checked": 2654
     },
     {
       "name": "retracted_reference",
-      "flagged": 17,
-      "checked": 2294
+      "flagged": 23,
+      "checked": 2654
     },
     {
       "name": "tortured_phrases",
       "flagged": 0,
-      "checked": 2294
+      "checked": 2654
     },
     {
       "name": "text_overlap",
       "flagged": 0,
-      "checked": 2294
+      "checked": 2654
     },
     {
       "name": "number_mismatch",
-      "flagged": 22,
-      "checked": 2294
+      "flagged": 23,
+      "checked": 2654
     }
   ],
   "person_reviewed": 0

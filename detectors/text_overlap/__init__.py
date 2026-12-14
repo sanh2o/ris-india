@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from detectors.common import Finding, plain
 
-NAME, VERSION, TIER = "text_overlap", "0.1.0", "T1"
+NAME, VERSION, TIER = "text_overlap", "0.2.0", "T1"
 SHINGLE, KEEP_ONE_IN, MIN_SHARED = 9, 12, 12
 MIN_RUN, MIN_WORDS = 60, 300
 COMMON = 8  # a fingerprint seen in this many papers is boilerplate
@@ -60,6 +60,12 @@ def shared_runs(a: list[tuple[str, str]], b: list[tuple[str, str]]) -> list[tupl
     return runs
 
 
+def _same_work(a, b) -> bool:
+    """A preprint and its published version, or two copies of one paper."""
+    x, y = (set(re.findall(r"[a-z0-9]{3,}", (getattr(p, "title", "") or "").lower())) for p in (a, b))
+    return bool(x and y) and len(x & y) >= 0.8 * min(len(x), len(y)) and min(len(x), len(y)) >= 4
+
+
 def run(paper, conn: sqlite3.Connection, load: Callable[[str], Any]) -> tuple[list[Finding], int]:
     conn.execute(SCHEMA)
     ws = words(paper)
@@ -78,9 +84,12 @@ def run(paper, conn: sqlite3.Connection, load: Callable[[str], Any]) -> tuple[li
         other = load(other_id)
         if other is None or not paper.published or not other.published or (other.doi and other.doi == paper.doi):
             continue
+        if _same_work(paper, other):
+            continue
         runs = shared_runs(ws, words(other))
         total = sum(r[1] for r in runs)
-        if total < MIN_WORDS:
+        preprint = "arXiv" in paper.pmcid or "arXiv" in other.pmcid
+        if total < MIN_WORDS or preprint and total > 0.3 * min(len(ws), len(words(other))):  # a preprint and its later version
             continue
         start, length = max(runs, key=lambda r: r[1])
         later = paper.published >= other.published

@@ -27,6 +27,19 @@ USER_AGENT = "RIS-India/0.1 (research tool)"
 CACHE_DIR = Path(os.environ.get("RIS_PMC_CACHE", str(Path.home() / "risdata" / "raw" / "pmc_xml")))
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 PMCID_RE = re.compile(r"^PMC\d+$")
+PAPER_RE = re.compile(r"^(?:PMC\d+|arXiv:\d{4}\.\d{4,5})$")
+
+
+def paper_url(pid: str) -> str:
+    """Where a person can read this paper."""
+    if not pid.startswith("arXiv:"):
+        return f"https://pmc.ncbi.nlm.nih.gov/articles/{pid}/"
+    num = pid[6:]
+    return f"https://arxiv.org/html/{num}" if num >= "2312" else f"https://ar5iv.labs.arxiv.org/html/{num}"
+
+
+def site_name(pid: str) -> str:
+    return "arXiv" if pid.startswith("arXiv:") else "PubMed Central"
 
 _http_lock = threading.Lock()
 _last_request = 0.0
@@ -59,9 +72,9 @@ def http_get(url: str, params: dict[str, Any], timeout: float = 60, tries: int =
 
 
 def cache_path(pmcid: str) -> Path:
-    if not PMCID_RE.match(pmcid):
-        raise ValueError("Bad PMCID")
-    return CACHE_DIR / f"{pmcid}.xml.gz"
+    if not PAPER_RE.match(pmcid):
+        raise ValueError("Bad paper id")
+    return CACHE_DIR / f"{pmcid.replace(':', '_')}.xml.gz"
 
 
 def _article_pmcid(article: ET.Element) -> str:
@@ -93,7 +106,7 @@ def fetch_articles(pmcids: Iterable[str], timeout: float = 90, tries: int = 3) -
 
 def load_article(pmcid: str, fetch: bool = False) -> Optional[ET.Element]:
     p = cache_path(pmcid)
-    if not p.is_file() and fetch:
+    if not p.is_file() and fetch and PMCID_RE.match(pmcid):
         fetch_articles([pmcid], timeout=15, tries=1)
     return ET.fromstring(gzip.decompress(p.read_bytes())) if p.is_file() else None
 
@@ -301,6 +314,7 @@ class Paper:
         self.doi = next((clean(a.text or "") for a in article.findall("./front/article-meta/article-id") if a.get("pub-id-type") == "doi"), "")
         self.body = article.find("body")
         self.published = self._published()
+        self.title = node_text(article.find("./front/article-meta/title-group/article-title"))
         self.blocks: list[dict[str, Any]] = []
         self.floats: dict[tuple[str, str], dict[str, Any]] = {}
         self._path: list[str] = []
@@ -479,7 +493,7 @@ class Paper:
         return {"status": "supplement" if mention["num"].startswith("S") else "not_in_text"}
 
     def _hit(self, b: dict[str, Any]) -> dict[str, Any]:
-        base = f"https://pmc.ncbi.nlm.nih.gov/articles/{self.pmcid}/"
+        base = paper_url(self.pmcid)
         if b["id"]:
             url = f"{base}#{quote(b['id'])}"
         else:

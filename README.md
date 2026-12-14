@@ -1,6 +1,6 @@
 # Research Integrity Screen (RIS-India)
 
-> **Status:** Development. The method is built and running on a random development sample. The preregistered study has not started, and no paper is named in public.
+> **Status:** Development. The method is built and running on a development sample. The preregistered study has not started, and no paper is named in public.
 >
 > **Site:** https://sanh2o.github.io/ris-india/ · **Method:** https://sanh2o.github.io/ris-india/method.html
 
@@ -14,7 +14,7 @@
 
 ## How our checks run
 
-1. **Collect** open-access papers with an affiliation in India from PubMed Central, 2015 to 2025, in a random order fixed by a published seed.
+1. **Collect** open-access papers with an affiliation in India from PubMed Central (2015 to 2025, most cited journals first) and arXiv. The order uses the open OpenAlex two-year citation average, not the licensed Impact Factor.
 2. **Parse and clean** the structured text into sections, tables and references. Contributor names are never read.
 3. **Check** with six local programs (`detectors/`) and one AI check that compares the abstract with the results.
 4. **Second look:** a low-cost model on OpenRouter reads each flag in context. Its reasons must be word-for-word in the paper.
@@ -26,6 +26,8 @@ Each detector has a `CARD.md` with its measured performance. Images are not chec
 pip install -r requirements.txt
 python3 src/pipeline/retraction_watch_baseline.py           # the open Retraction Watch dataset
 python3 src/pipeline/screen.py frame                        # list the papers, about 2 minutes
+python3 src/pipeline/journal_impact.py                      # rank the journals, about 2 minutes
+python3 src/pipeline/arxiv_source.py                        # list the arXiv papers
 python3 src/pipeline/screen.py run --papers 100             # local checks only
 python3 src/pipeline/screen.py run --papers 100 --ai-usd 0.05   # with the AI steps, needs OPENROUTER_API_KEY
 python3 explorer/api/server.py                              # private dashboard on 127.0.0.1:8781

@@ -17,6 +17,7 @@
       ? `<div class="w">${esc(r.where)}</div><div class="s">${esc(r.where_section || r.places[0])}</div>` : `<div class="none">Not specified</div>` },
     { k: "title", t: "Paper", w: 400, f: "text", html: (r) => `<div class="t">${esc(r.title)}</div>` },
     { k: "journal", t: "Journal", w: 180, f: "text", html: (r) => `<div>${esc(r.journal)}</div>` },
+    { k: "impact", t: "Journal impact", w: 130, num: 1, html: (r) => r.impact == null ? `<div class="none">None</div>` : r.impact.toFixed(1) },
     { k: "field", t: "Field", w: 150, f: "facet", html: (r) => `<div>${esc(r.field)}</div>` },
     { k: "institution", t: "Institution in India", w: 230, f: "text", html: (r) => `<div title="${esc(r.institution)}">${esc(r.institution)}</div>` },
     { k: "tier", t: "Tier", w: 84, f: "facet", html: (r) => esc(r.tier) },
@@ -318,8 +319,8 @@
     if (!$("r-go")) return;
     const d = paper?.d, x = d?.locations[S.loc];
     $("r-go").innerHTML = !d ? "" : [
-      x?.status === "located" && x.url ? `<a class="go main" href="${esc(x.url)}" target="_blank" rel="noopener">Open ${esc(x.label)} on PubMed Central ↗</a>`
-        : paper.t.available ? `<a class="go main" href="${esc(paper.t.url)}" target="_blank" rel="noopener">Open on PubMed Central ↗</a>` : "",
+      x?.status === "located" && x.url ? `<a class="go main" href="${esc(x.url)}" target="_blank" rel="noopener">Open ${esc(x.label)} on ${esc(paper.t.site)} ↗</a>`
+        : paper.t.available ? `<a class="go main" href="${esc(paper.t.url)}" target="_blank" rel="noopener">Open on ${esc(paper.t.site)} ↗</a>` : "",
       d.notice_url ? `<a class="go" href="${esc(d.notice_url)}" target="_blank" rel="noopener">Read the notice ↗</a>` : "",
     ].join("");
   }
@@ -329,9 +330,9 @@
       if (b.t === "h") { const h = b.depth > 1 ? "h4" : "h3"; return `<${h} id="${b.k}">${esc(b.title)}</${h}>`; }
       if (b.t === "p") return `<p id="${b.k}">${b.html}</p>`; // escaped on the server, which adds only i, b, sub, sup and span
       const media = b.t === "table"
-        ? `<div class="tbl"><table>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>${b.rows_cut ? `<p>${b.rows_cut} more rows on PubMed Central.</p>` : ""}`
+        ? `<div class="tbl"><table>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>${b.rows_cut ? `<p>${b.rows_cut} more rows on ${esc(t.site)}.</p>` : ""}`
         : b.images.length ? `<img alt="${esc(b.label)}" loading="lazy" referrerpolicy="no-referrer" data-more="${esc(b.images.slice(1).join(" "))}" src="${esc(b.images[0])}">` : "";
-      const link = b.t === "figure" && b.id ? `<a href="${esc(t.url)}#${encodeURIComponent(b.id)}" target="_blank" rel="noopener">${b.images.length ? "Full size" : "See the image"} on PubMed Central ↗</a>` : "";
+      const link = b.t === "figure" && b.id ? `<a href="${esc(t.url)}#${encodeURIComponent(b.id)}" target="_blank" rel="noopener">${b.images.length ? "Full size" : "See the image"} on ${esc(t.site)} ↗</a>` : "";
       return `<figure id="${b.k}"><b>${esc(b.label)}</b>${media}<figcaption>${esc(b.caption)}</figcaption>${link}</figure>`;
     }).join("");
     for (const img of $("r-text").querySelectorAll("img")) {
@@ -381,7 +382,7 @@
     const k = e.target.closest("[data-sort]")?.dataset.sort;
     if (!k) return;
     if (S.sort === k) S.order = S.order === "asc" ? "desc" : "asc";
-    else { S.sort = k; S.order = ["degree", "where", "year", "date"].includes(k) ? "desc" : "asc"; }
+    else { S.sort = k; S.order = ["degree", "where", "year", "date", "impact"].includes(k) ? "desc" : "asc"; }
     writeUrl();
     refresh().then(() => $("heads").querySelector(`[data-sort="${k}"]`)?.focus());
   });

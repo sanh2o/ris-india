@@ -5,7 +5,9 @@ import csv
 import os
 import sys
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -123,6 +125,27 @@ class TestLLMClient(unittest.TestCase):
                     env_file=env_f,
                     monthly_cap_usd=Decimal("10.00"),
                 )
+
+    def test_calls_side_by_side_cannot_pass_the_cap(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "openrouter.env").write_text("OPENROUTER_API_KEY=sk-or-mock-key\n", encoding="utf-8")
+            together = threading.Barrier(3, timeout=10)  # only passes if three requests really are in flight at once
+
+            def post(*_a, **_k):
+                together.wait()
+                return _FakeResp(200, {"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}], "usage": {"cost": 0.01}})
+
+            def call(i):
+                try:
+                    call_openrouter([{"role": "user", "content": str(i)}], task="t", live=True, cache_dir=root / "c", spend_csv=root / "s.csv",
+                                    env_file=root / "openrouter.env", monthly_cap_usd=Decimal("0.03"), http_post=post)
+                    return True
+                except LLMBudgetOrPolicyError:
+                    return False
+
+            with ThreadPoolExecutor(8) as ex:
+                self.assertEqual(sum(ex.map(call, range(8))), 3)
 
 
 if __name__ == "__main__":
