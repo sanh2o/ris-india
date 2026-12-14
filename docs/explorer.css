@@ -45,6 +45,13 @@ a { color: var(--teal); }
 #views button.theirs.on { background: var(--theirs); }
 #views button.ours.on { background: var(--teal); }
 #rows .who { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+#views button.theirs { color: var(--theirs); border-left: 6px double var(--line2); }
+#views button.theirs.on { color: #fff; }
+#scale-btn { min-height: 28px; padding: 0 4px; border: 0; background: none; color: var(--teal); text-decoration: underline; font-size: 14px; }
+#pop .scale { padding: 6px 8px; font-size: 14px; line-height: 1.5; }
+#pop .scale p { margin: 0 0 10px; }
+#pop .scale table { width: 100%; margin: 0 0 10px; border-collapse: collapse; }
+#pop .scale td { padding: 5px 8px; font-weight: 600; }
 .who.theirs { border: 1px solid var(--theirs); color: var(--theirs); background: #FAF8F3; }
 .who.ours { border: 1px solid var(--teal); background: var(--teal); color: #fff; }
 #rows tr.ours td:first-child { box-shadow: inset 5px 0 var(--teal); }

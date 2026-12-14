@@ -16,6 +16,12 @@
     ["unclear", "Unclear", "Not enough context, or the reason given could not be found in the paper"],
     ["waiting", "Waiting", "Not looked at yet"],
   ];
+  const LEVELS = {
+    "Very high": "Retracted for problems in the content, with many types or places named. For our flags: confirmed by an outside expert, in many places.",
+    High: "Retracted for problems in the content, with a few types or places named.",
+    Moderate: "Retracted for one reason, or an expression of concern about several. For our flags: content problems in two or more places, not yet confirmed.",
+    Low: "One problem, a correction, or an issue with references or process only.",
+  };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const num = (v) => (typeof v === "number" ? v.toLocaleString() : esc(String(v).replace("T", " ").replace(/:\d\dZ$/, " UTC")));
   fetch("api/method").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((m) => {
@@ -28,9 +34,10 @@
     }).join("");
     document.getElementById("t-looks").innerHTML = LOOKS.map(([k, name, what]) => `<tr><td><b>${name}</b></td><td>${what}</td><td class="num">${num(m.second_look[k] || 0)}</td></tr>`).join("");
     document.getElementById("t-issues").innerHTML = m.issues.map(([k, g, n]) => `<tr><td>${esc(k)}</td><td>${esc(g)}</td><td class="num">${num(n)}</td></tr>`).join("");
-    document.getElementById("t-degrees").innerHTML = m.degrees.map(([name, floor, n], i) => {
+    const own = new Map(m.own_degrees);
+    document.getElementById("t-severity").innerHTML = m.degrees.map(([name, floor, n], i) => {
       const top = i ? m.degrees[i - 1][1] - 1 : 6;
-      return `<tr><td class="d-${esc(name.split(" ")[0])}">${esc(name)}</td><td>${floor === top ? floor : `${floor} to ${top}`}</td><td class="num">${num(n)}</td></tr>`;
+      return `<tr><td class="d-${esc(name.split(" ")[0])}">${esc(name)}</td><td>${floor === top ? floor : `${floor} to ${top}`}</td><td>${LEVELS[name]}</td><td class="num">${num(own.get(name) || 0)}</td><td class="num">${num(n)}</td></tr>`;
     }).join("");
     if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
   }).catch(() => {

@@ -7,17 +7,25 @@
     number_mismatch: "Abstract and results disagree (AI)", retracted_reference: "Cites a paper already retracted", count_percent: "Percentage does not match its count",
     ratio_interval: "Ratio outside its own interval", stats_recompute: "P-value does not match its test", tortured_phrases: "Garbled technical terms", text_overlap: "Long shared text",
   };
-  const COLS = [["degree", "Degree"], ["issues", "Issue"], ["places", "Where in the paper"], ["field", "Field"], ["published", "Published"], ["outcome", "Outcome"], ["notice_year", "Notice year"]];
+  const COLS = [["degree", "Severity"], ["issues", "Issue"], ["places", "Where in the paper"], ["field", "Field"], ["published", "Published"], ["outcome", "Outcome"], ["notice_year", "Notice year"]];
   const load = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 
   load("summary.json").then((m) => {
     for (const el of document.querySelectorAll("[data-v]")) el.textContent = num(m[el.dataset.v]);
     const flagged = new Map(m.checks.map((c) => [c.name, c.flagged]));
     $("checks").innerHTML = Object.entries(CHECKS).sort((a, b) => (flagged.get(b[0]) || 0) - (flagged.get(a[0]) || 0)).map(([k, t]) => `<tr><td>${t}</td><td>${num(flagged.get(k) || 0)}</td></tr>`).join("");
-    $("common").innerHTML = m.issues.slice(0, 7).map(([k, , n]) => `<tr><td>${esc(k)}</td><td>${num(n)}</td></tr>`).join("");
+    $("severity").innerHTML = m.own_degrees.map(([k, n]) => `<tr><td class="d-${esc(k.split(" ")[0])}">${esc(k)}</td><td>${num(n)}</td></tr>`).join("");
   });
 
-  load("notices.json").then(({ lists, rows }) => {
+  let opened = false;
+  const toggle = (open) => {
+    $("others").hidden = !open;
+    $("show-others").setAttribute("aria-expanded", open);
+    $("show-others").firstChild.textContent = open ? "Hide issues found by others (" : "Show issues found by others (";
+    if (open && !opened) { opened = true; notices(); }
+  };
+  $("show-others").addEventListener("click", () => toggle($("others").hidden));
+  const notices = () => load("notices.json").then(({ lists, rows }) => {
     const text = (r, i) => { const k = COLS[i][0], v = r[i]; return Array.isArray(v) ? v.map((x) => lists[k][x]).join(", ") : lists[k] ? lists[k][v] : v || ""; };
     const order = ["Low", "Moderate", "High", "Very high"];
     const pick = {};

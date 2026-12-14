@@ -37,7 +37,8 @@ DETECTOR_ISSUES = {
 }
 # Who found it. The two never mix: a notice is a journal's public finding, a check is this project's unreviewed flag.
 SOURCE_NOTICE, SOURCE_SCREEN = "Published notice", "Our check"
-VIEWS = {"issues": ("notices", "ours"), "notices": ("notices",), "analysed": ("ours", "clean"), "ours": ("ours",), "clean": ("clean",)}
+# A paper we checked that already has a notice belongs to the notices: its own row gets view "both", which no view shows.
+VIEWS = {"ours": ("ours",), "analysed": ("ours", "clean"), "clean": ("clean",), "notices": ("notices",)}
 STATES = {
     "QUEUED": "Waiting to be read", "FETCHED": "Waiting to be checked", "SCREENED": "Checked", "NO_SIGNAL": "Nothing flagged", "CANDIDATE": "Flagged, awaiting second look",
     "AGENT_TRIAGED": "Flagged, not reviewed by a person", "HUMAN_REVIEWED": "Reviewed by a person", "DISMISSED": "Dismissed by a person", "EXTERNAL_REVIEWED": "Reviewed by an outside expert",
@@ -107,8 +108,13 @@ class IssueStore:
         with self._lock:
             sig = self._signature()
             if sig != self._sig:
-                mine = self._notice_rows()
-                self._data = mine + self._screening_rows({r["doi"].lower(): r["key"] for r in mine if r["doi"]})
+                theirs = self._notice_rows()
+                ours = self._screening_rows({**{r["doi"].lower(): r["key"] for r in theirs if r["doi"]}, **{r["_pmcid"]: r["key"] for r in theirs if r["_pmcid"]}})
+                both = {r["also_notice"]: r for r in ours if r["view"] == "both"}
+                for r in theirs:
+                    if r["key"] in both:
+                        r["also_ours"] = both[r["key"]]["key"] if both[r["key"]]["claim"] else ""
+                self._data = theirs + ours
                 self._sig = sig
             return self._data
 
@@ -131,7 +137,7 @@ class IssueStore:
             out.append(self._finish({
                 **degree(issues, len(mine), r["notice_type"], OUTCOME_POINTS.get(r["notice_type"], 0)),
                 "key": f"rw:{r['record_id']}", "source": SOURCE_NOTICE, "title": r["title"], "doi": r["doi"], "journal": r["journal"],
-                "publisher": r["publisher"], "view": "notices", "claim": "", "also_notice": "", "year": r["year"], "field": FIELD_NAMES.get(r["field_profile"], "Other"), "tier": r["tier"],
+                "publisher": r["publisher"], "view": "notices", "_pmcid": r["pmcid"], "claim": "", "also_notice": "", "also_ours": "", "year": r["year"], "field": FIELD_NAMES.get(r["field_profile"], "Other"), "tier": r["tier"],
                 "institution": r["institution"], "issues": issues, "issue_text": ", ".join(issues), **self._places(mine),
                 "status": r["notice_type"], "date": r["notice_date"], "text": "Full text" if r["has_text"] else "No open text",
             }, " ".join(json.loads(r["reasons_json"])) + " " + (r["notice_text"] or "")))
@@ -157,8 +163,8 @@ class IssueStore:
             out.append(self._finish({
                 **rated,
                 "key": f"ris:{p['paper_id']}", "source": SOURCE_SCREEN, "title": p["title"] or p["paper_id"], "doi": p["doi"], "journal": p["venue"] or "",
-                "publisher": "", "view": "ours" if fs and p["state"] != "DISMISSED" else "clean" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "unread",
-                "claim": next((c["claim"] for f, c in zip(fs, ctx) if f in standing and c.get("claim")), ctx[0].get("claim", "") if ctx else ""), "also_notice": notices.get((p["doi"] or "").lower(), ""), "year": p["year"], "field": FIELD_NAMES.get(p["field_profile"], "Other"), "tier": p["tier"] or "Other",
+                "publisher": "", "view": "both" if (notice := notices.get((p["doi"] or "").lower()) or notices.get(p["paper_id"], "")) else "ours" if fs and p["state"] != "DISMISSED" else "clean" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "unread",
+                "claim": next((c["claim"] for f, c in zip(fs, ctx) if f in standing and c.get("claim")), ctx[0].get("claim", "") if ctx else ""), "also_notice": notice, "also_ours": "", "year": p["year"], "field": FIELD_NAMES.get(p["field_profile"], "Other"), "tier": p["tier"] or "Other",
                 "institution": p["institution_name"] or "", "issues": issues, "issue_text": ", ".join(issues),
                 "where": ", ".join(labels), "where_section": ", ".join(sections), "place_list": labels, "places": sections or [WHOLE],
                 "located": len(labels), "status": status, "date": (p["screened_at"] or p["updated_at"] or "")[:10],
@@ -197,7 +203,7 @@ class IssueStore:
         picks = {k: v for k, v in picks.items() if v}
         year = [int(one(k)) if one(k).isdigit() else None for k in ("year_min", "year_max")]
         date = [one("date_min"), one("date_max")]
-        view = one("view", "issues")
+        view = one("view", "ours")
         if view not in VIEWS:
             raise ValueError(f"Unknown view '{view}'")
         shown = VIEWS[view]
@@ -266,20 +272,27 @@ class IssueStore:
 
     def _own(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
         """Counts for this project's own screen."""
-        mine = [r for r in rows if r["source"] == SOURCE_SCREEN]
+        everything = [r for r in rows if r["source"] == SOURCE_SCREEN]
+        mine = [r for r in everything if r["view"] != "both"]  # papers with a notice are counted with the notices
+        ids = {r["key"][4:] for r in mine}
         looks: Counter[str] = Counter()
         checks: dict[str, set[str]] = {}
         ran: Counter[str] = Counter()
         for f in _rows(self.pipeline_db, "SELECT paper_id, detector_name, source_context_json FROM findings"):
+            if f["paper_id"] not in ids:
+                continue
             looks[(json.loads(f["source_context_json"] or "{}").get("second_look") or {}).get("verdict", "waiting")] += 1
             checks.setdefault(f["detector_name"], set()).add(f["paper_id"])
-        for p in _rows(self.pipeline_db, "SELECT detectors_run_json FROM papers"):
+        for p in _rows(self.pipeline_db, "SELECT paper_id, detectors_run_json FROM papers"):
+            if p["paper_id"] not in ids:
+                continue
             ran.update(json.loads(p["detectors_run_json"] or "[]"))
         done = sum(r["view"] in ("ours", "clean") for r in mine)
         frame = SRC_DIR.parent / "data" / "interim" / "frame_development.json.gz"
         valid = SRC_DIR.parent / "data" / "public" / "detector_validation.json"
         return {
-            "collected": len(mine), "screened": done, "flagged": sum(r["view"] == "ours" for r in mine), "standing": sum(r["view"] == "ours" and r["status"] != "Flag explained on second look" for r in mine), "nothing_flagged": sum(r["view"] == "clean" for r in mine),
+            "collected": len(everything), "overlap": len(everything) - len(mine), "overlap_flagged": sum(r["view"] == "both" and bool(r["claim"]) for r in everything),
+            "own_degrees": [[name, sum(r["view"] == "ours" and r["degree"] == name for r in mine)] for _, name in DEGREES], "screened": done, "flagged": sum(r["view"] == "ours" for r in mine), "standing": sum(r["view"] == "ours" and r["status"] != "Flag explained on second look" for r in mine), "nothing_flagged": sum(r["view"] == "clean" for r in mine),
             "not_checked": len(mine) - done, "second_look": dict(looks), "frame": self._frame_size(frame), "person_reviewed": sum(r["status"] in list(STATES.values())[6:] for r in mine),
             "checks": [{"name": k, "flagged": len(checks.get(k, ())), "checked": n} for k, n in ran.most_common()],
             "validation": json.loads(valid.read_text()).get("detectors", {}) if valid.is_file() else {},

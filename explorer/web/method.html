@@ -45,7 +45,7 @@
   </header>
   <div class="page">
     <nav class="toc" aria-label="On this page">
-      <a href="#what">Who found what</a><a href="#ours">How our checks work</a><a href="#sources">Published notices</a><a href="#issues">Issue types</a><a href="#places">Finding the place</a><a href="#degree">Degree and colour</a><a href="#framework">Screening framework</a><a href="#safeguards">Safeguards</a><a href="#limits">Limits</a>
+      <a href="#what">Who found what</a><a href="#ours">How our checks work</a><a href="#sources">Published notices</a><a href="#issues">Issue types</a><a href="#places">Finding the place</a><a href="#severity">Severity scale</a><a href="#framework">Screening framework</a><a href="#safeguards">Safeguards</a><a href="#limits">Limits</a>
     </nav>
     <main>
       <section id="what"><h2>Who found what</h2>
@@ -54,10 +54,11 @@
           <div class="box theirs"><h3>Found by others</h3><p>A journal has already published a retraction, expression of concern, correction or reinstatement, and Retraction Watch has recorded it. RIS-India only reads and organises these.</p><p><b data-v="notices"></b> papers</p></div>
           <div class="box ours"><h3>Found by our checks</h3><p>RIS-India software read the paper and flagged something that does not add up. No person has confirmed it, and it may be wrong.</p><p><b data-v="flagged"></b> papers flagged, out of <b data-v="screened"></b> checked. <b data-v="standing"></b> still stand after the second look.</p></div>
         </div>
+        <p>No paper is counted twice. If a paper we checked already has a published notice, it is listed only under “Found by others”. So far that applies to <b data-v="overlap"></b> papers, and our checks had flagged <b data-v="overlap_flagged"></b> of them too.</p>
         <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a random development sample used to build the method.</p>
         <div data-private><h3>From a row to the problem</h3>
         <ol>
-          <li>Choose “Found by others” or “Analysed by us” above the table, then click a row. The paper's own text opens at the place concerned.</li>
+          <li>The table opens on papers our checks flagged. Use the buttons above it for every paper we analysed, or for issues found by others. Click a row. The paper's own text opens at the place concerned.</li>
           <li>Pick another place from the list if there are several.</li>
           <li>Open the same place in the published copy on PubMed Central, or read the notice itself.</li>
         </ol></div>
@@ -67,7 +68,7 @@
           <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are put in a random order fixed by a published seed, and taken in batches from the top. <b data-v="collected"></b> have been collected.</li>
           <li><b>Parse and clean.</b> The structured text is split into sections, paragraphs, tables, figures and references. Symbols and number formats are made uniform. Authors' names are never read. Notices, editorials and papers without open text are set aside: <b data-v="not_checked"></b> so far.</li>
           <li><b>Check.</b> Six local programs and one AI check, listed below, look for things that do not add up.</li>
-          <li><b>Second look.</b> A low-cost AI model (DeepSeek, through OpenRouter) reads each flag in context and looks for an ordinary reason. It must quote that reason word for word from the paper, or its answer is thrown out. It can lower a flag's standing but cannot remove it.</li>
+          <li><b>Second look.</b> A low-cost AI model (DeepSeek, through OpenRouter) reads each flag in context and looks for an ordinary reason. It must quote that reason word for word from the paper, or its answer is thrown out. It can lower a flag's severity but cannot remove it.</li>
           <li><b>Review by a person.</b> Only a person can dismiss or confirm a flag. <b data-v="person_reviewed"></b> have been reviewed so far.</li>
         </ol>
         <h3>The checks, and how well each one works</h3>
@@ -88,7 +89,7 @@
       </section>
       <section id="issues"><h2>Issue types</h2>
         <p>Retraction Watch tags each notice with one or more of about 100 reasons. Fixed rules group those into neutral types that describe the paper, not anyone's motive. A paper can have several. Tags about process, such as who investigated, do not count as issues. The original tags are listed when you open a row.</p>
-        <div class="scroll"><table><thead><tr><th>Issue type</th><th>Group used for the degree</th><th class="num">Papers</th></tr></thead><tbody id="t-issues"></tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>Issue type</th><th>Kind, for severity</th><th class="num">Papers</th></tr></thead><tbody id="t-issues"></tbody></table></div>
       </section>
       <section id="places"><h2>Finding the place</h2>
         <ol>
@@ -98,16 +99,30 @@
         </ol>
         <p>A further <b data-v="places_unresolved"></b> places are named in notices but cannot be opened, because the paper's text is closed, the figure is in a supplementary file, or no label matches. If a notice names nothing, the row says “Not specified”. Nothing is guessed.</p>
       </section>
-      <section id="degree"><h2>Degree and colour</h2>
-        <p>The colour shows how much a notice reports about a paper. It is a sum of three parts, from 0 to 6 points. Open any row to see its own sum.</p>
+      <section id="severity"><h2>Severity scale</h2>
+        <p>Severity answers one question: how much has been reported about this paper? It adds up three things and gives 0 to 6 points. The same scale is used for published notices and for our own flags, but the first part is counted differently.</p>
         <div class="scroll"><table><thead><tr><th>Part</th><th>0 points</th><th>1 point</th><th>2 points</th></tr></thead><tbody>
-          <tr><td>Outcome</td><td>Correction or reinstatement</td><td>Expression of concern</td><td>Retraction</td></tr>
-          <tr><td>Kind of issue</td><td>Publisher error, or none stated</td><td>Process or authorship only</td><td>Content of the paper</td></tr>
-          <tr><td>Extent</td><td>One issue type and at most one place named</td><td>2 or 3 issue types, or 2 or 3 places</td><td>4 or more issue types, or 4 or more places</td></tr>
+          <tr><td><b>Outcome</b><br>for published notices</td><td>Correction or reinstatement</td><td>Expression of concern</td><td>Retraction</td></tr>
+          <tr><td><b>Review</b><br>for our flags</td><td>No person has reviewed it</td><td>A person confirmed it</td><td>An outside expert confirmed it</td></tr>
+          <tr><td><b>Kind</b></td><td>Publisher error, or no reason given</td><td>References, authorship, peer review or other process</td><td>The paper's content: data, results, images, methods, copied text</td></tr>
+          <tr><td><b>Extent</b></td><td>One type of issue, in one place or none named</td><td>2 or 3 types of issue, or 2 or 3 places</td><td>4 or more types of issue, or 4 or more places</td></tr>
         </tbody></table></div>
-        <div class="scroll"><table><thead><tr><th>Degree</th><th>Points</th><th class="num">Papers</th></tr></thead><tbody id="t-degrees"></tbody></table></div>
-        <p>For our own checks, the outcome part uses the review stage: 0 until a person has reviewed the flag, 1 after that, 2 after outside review. So an unreviewed flag can never reach “Very high”. Flags the second look explained do not count. Papers with nothing flagged show “None”.</p>
-        <p class="note">This scale is a reading aid set by this project, not a published or validated measure. A detailed notice scores higher than a brief one about the same problem. It rates what was reported about a paper and says nothing about intent or about any person.</p>
+        <h3>The four levels</h3>
+        <div class="scroll"><table><thead><tr><th>Level</th><th>Points</th><th>What it usually means</th><th class="num">Our flags</th><th class="num">Published notices</th></tr></thead><tbody id="t-severity"></tbody></table></div>
+        <h3>Three examples</h3>
+        <ul>
+          <li><b>Low, 2 points.</b> Our check finds one percentage that does not match its count. Not yet reviewed 0, content 2, one place 0.</li>
+          <li><b>Moderate, 3 points.</b> Our check finds two odds ratios outside their own intervals. Not yet reviewed 0, content 2, two places 1.</li>
+          <li><b>Very high, 6 points.</b> A journal retracts a paper and names four figures. Retraction 2, content 2, four places 2.</li>
+        </ul>
+        <h3>How to read it</h3>
+        <ul>
+          <li><b>Our flags cannot pass Moderate until a person confirms them.</b> Software alone never earns High or Very high.</li>
+          <li><b>Flags explained on the second look score nothing.</b> If every flag on a paper was explained, it stays listed as Low.</li>
+          <li><b>Low does not mean unimportant.</b> One wrong number can matter more than four small ones. Open the paper and judge it.</li>
+          <li><b>It is not about people.</b> The scale says nothing about intent, honesty or any author.</li>
+        </ul>
+        <p class="note">This is a sorting aid made by this project, not a published or validated measure. A detailed notice scores higher than a brief one about the same problem.</p>
       </section>
       <section id="framework"><h2>Screening framework</h2>
         <p>The main study will follow a plan fixed in advance. The plan is still a draft, and no counts on this page come from it. The papers checked so far are a separate development sample, kept on record so they can be left out of the main study.</p>

@@ -10,8 +10,8 @@
   const tone = (d) => `d-${String(d).split(" ")[0]}`;
   const whose = (r) => (r.source === "Our check" ? "ours" : "theirs");
   const COLS = [
-    { k: "source", t: "Found by", w: 138, f: "facet", html: (r) => `<div class="who ${whose(r)}">${esc(r.source)}</div>${r.also_notice ? `<div class="s">Also has a notice</div>` : ""}` },
-    { k: "degree", t: "Degree", w: 108, f: "facet", tone: 1, html: (r) => esc(r.degree) },
+    { k: "source", t: "Found by", w: 138, f: "facet", html: (r) => `<div class="who ${whose(r)}">${esc(r.source)}</div>${r.also_ours ? `<div class="s">We flagged it too</div>` : ""}` },
+    { k: "degree", t: "Severity", w: 108, f: "facet", tone: 1, html: (r) => esc(r.degree) },
     { k: "issue", t: "Issue", w: 300, f: "facet", html: (r) => r.claim ? `<div class="t one">${esc(r.issue_text)}</div><div class="s two" title="${esc(r.claim)}">${esc(r.claim)}</div>` : `<div>${esc(r.issue_text)}</div>` },
     { k: "where", t: "Where in the paper", w: 190, f: "facet", html: (r) => r.where
       ? `<div class="w">${esc(r.where)}</div><div class="s">${esc(r.where_section || r.places[0])}</div>` : `<div class="none">Not specified</div>` },
@@ -26,9 +26,9 @@
     { k: "text", t: "Paper text", w: 122, f: "facet", html: (r) => `<div${r.text === "Full text" ? "" : ' class="none"'}>${esc(r.text)}</div>` },
   ];
   const ANYWHERE = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "References", "Supplement", "Other"];
-  const VIEWS = [["issues", "All issues", ""], ["notices", "Found by others", "theirs"], ["analysed", "Analysed by us", "ours"], ["ours", "Flagged by us", "ours"], ["clean", "Nothing flagged by us", "ours"]];
+  const VIEWS = [["ours", "Flagged by us", "ours"], ["analysed", "Analysed by us", "ours"], ["clean", "Nothing flagged by us", "ours"], ["notices", "Show issues found by others", "theirs"]];
   const KEYS = ["view", "q", "degree", "issue", "where", "title", "journal", "field", "institution", "tier", "year_min", "year_max", "status", "date_min", "date_max", "text", "source"];
-  const DEFAULT = { sort: "where", order: "desc" };
+  const dflt = () => ({ sort: S.f.view === "notices" ? "where" : "degree", order: "desc" });
 
   const S = { f: {}, sort: "", order: "", open: "", loc: 0 };
   let hidden = new Set();
@@ -41,8 +41,8 @@
     const sp = new URLSearchParams(location.search);
     S.f = {};
     for (const k of KEYS) if (sp.get(k)) S.f[k] = sp.get(k);
-    S.sort = sp.get("sort") || DEFAULT.sort;
-    S.order = sp.get("order") || DEFAULT.order;
+    S.sort = sp.get("sort") || dflt().sort;
+    S.order = sp.get("order") || dflt().order;
     S.open = sp.get("open") || "";
     S.loc = Number(sp.get("loc")) || 0;
   }
@@ -55,7 +55,7 @@
   }
   function writeUrl(push) {
     const sp = new URLSearchParams(S.f);
-    if (S.sort !== DEFAULT.sort || S.order !== DEFAULT.order) { sp.set("sort", S.sort); sp.set("order", S.order); }
+    if (S.sort !== dflt().sort || S.order !== dflt().order) { sp.set("sort", S.sort); sp.set("order", S.order); }
     if (S.open) { sp.set("open", S.open); if (S.loc) sp.set("loc", S.loc); }
     const url = location.pathname + (sp.size ? `?${sp}` : "");
     history[push ? "pushState" : "replaceState"]({ inApp: push || history.state?.inApp || false }, "", url);
@@ -153,7 +153,7 @@
   }
 
   function drawBar() {
-    const view = S.f.view || "issues";
+    const view = S.f.view || "ours";
     $("views").innerHTML = VIEWS.map(([k, t, c]) => `<button type="button" id="v-${k}" data-view="${k}" aria-pressed="${view === k}" class="${c}${view === k ? " on" : ""}">${t} <b>${num(views[k])}</b></button>`).join("");
     $("count").textContent = total === all ? `${num(all)} papers` : `${num(total)} of ${num(all)} papers`;
     const on = (k, v) => S.f[k] === v;
@@ -296,12 +296,13 @@
       : d.notice_text ? "The notice does not name a figure, table or section, so the concern covers the paper as a whole." : "The notice's wording is not openly available. Read it at the publisher to see whether it names a place.";
     $("r-issue").innerHTML = `
       <p class="found ${whose(d)}"><b>${isNotice ? "Found by others" : "Found by our checks"}</b>${isNotice ? "The journal published a notice about this paper, and Retraction Watch recorded it. RIS-India did not find this." : d.locations.length ? "RIS-India software flagged this. No person has confirmed it, and it may be wrong." : "RIS-India software checked this paper and flagged nothing. That does not mean the paper has no errors."}</p>
+      ${d.also_ours ? `<p>Our checks also flagged something in this paper. <a href="?open=${encodeURIComponent(d.also_ours)}">See our flag</a></p>` : ""}
       ${d.also_notice ? `<p>A journal has also published a notice about this paper. <a href="?open=${encodeURIComponent(d.also_notice)}">See the notice</a></p>` : ""}
       <h3>${isNotice ? "What was reported" : "What was flagged"}</h3>
       <p class="big">${esc(d.issue_text)}</p>
       <p class="dim">${esc(d.status)}${d.date ? `, ${esc(d.date)}` : ""}.</p>
-      <div class="rating ${tone(d.degree)}"><b>Degree: ${esc(d.degree)}</b>${d.degree_parts.length ? ` (${d.points} of 6 points)<table>${d.degree_parts.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${c}</td></tr>`).join("")}</table>` : ""}</div>
-      <p><a href="method#degree">How the degree is worked out</a></p>
+      <div class="rating ${tone(d.degree)}"><b>Severity: ${esc(d.degree)}</b>${d.degree_parts.length ? ` (${d.points} of 6 points)<table>${d.degree_parts.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${c}</td></tr>`).join("")}</table>` : ""}</div>
+      <p><a href="method#severity">How severity is worked out</a></p>
       <h3>Where in the paper</h3>
       ${locs || `<p>${none}</p>`}
       <div id="r-go"></div>
@@ -405,12 +406,24 @@
     $("pop").innerHTML = COLS.map((c) => `<label><input type="checkbox" id="c-${c.k}" data-col="${c.k}"${hidden.has(c.k) ? "" : " checked"}${c.k === "title" ? " disabled" : ""}><span>${c.t}</span></label>`).join("");
     place(e.currentTarget);
   });
-  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#pop, [data-pop], #cols-btn")) closePop(); });
+  $("scale-btn").addEventListener("click", (e) => {
+    if (popFrom === "scale-btn" && !$("pop").hidden) return closePop();
+    const theirs = S.f.view === "notices";
+    $("pop").innerHTML = `<div class="scale"><p><b>Severity is how much is reported about a paper</b>, from 0 to 6 points. It is not a judgement of any person, or of intent.</p>
+      <p>${theirs ? "Outcome: retraction 2, expression of concern 1, correction 0." : "Review: 0 until a person confirms the flag, 1 after that, 2 after an outside expert agrees."}<br>Kind: a problem in the paper's content 2, in references or process 1.<br>Extent: 4 or more places or issue types 2, two or three 1.</p>
+      <table>${[["Very high", "6"], ["High", "5"], ["Moderate", "3 or 4"], ["Low", "0 to 2"]].map(([n, p]) => `<tr><td class="${tone(n)}">${n}</td><td>${p} points</td></tr>`).join("")}</table>
+      ${theirs ? "" : "<p>No flag of ours can pass Moderate until a person has confirmed it.</p>"}<a href="method#severity">Full explanation with examples</a></div>`;
+    place(e.currentTarget);
+  });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#pop, [data-pop], #cols-btn, #scale-btn")) closePop(); });
   $("views").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-view]");
     if (!b) return;
     delete S.f.source;
-    await setFilter("view", b.dataset.view === "issues" ? "" : b.dataset.view);
+    const v = b.dataset.view;
+    if (v === "ours") delete S.f.view; else S.f.view = v;
+    ({ sort: S.sort, order: S.order } = dflt());
+    await setFilter("view", S.f.view);
     $(b.id)?.focus();
   });
   $("degrees").addEventListener("click", async (e) => {
@@ -463,8 +476,5 @@
   $("q").value = S.f.q || "";
   refresh();
   if (S.open) showReader(S.open);
-  fetch("api/pulse").then((r) => r.json()).then((p) => {
-    const n = p.funnel?.screened || 0;
-    $("sub").textContent = `Problems in papers with an Indian affiliation: what journals have reported, and what our own checks flag.${n ? ` ${num(n)} papers checked so far.` : ""}`;
-  }).catch(() => { $("sub").textContent = "Published notices on papers with an Indian affiliation."; });
+  $("sub").textContent = "Problems our checks flag in papers with an Indian affiliation. No flag is confirmed until a person reviews it.";
 })();

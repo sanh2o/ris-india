@@ -94,6 +94,8 @@ class TestIssueTable(unittest.TestCase):
         upsert_paper(conn, paper_id="p1", title="Screened paper", year=2024, state="CANDIDATE", findings_count=1)
         add_finding(conn, finding_id="f1", paper_id="p1", finding_type="image", detector_name="d", detector_version="0.1", tier="T1", location="Fig 5A")
         upsert_paper(conn, paper_id="p2", title="Clean paper", year=2023, state="NO_SIGNAL")
+        upsert_paper(conn, paper_id="p3", doi="10.1/1", title="Found by both", year=2020, state="CANDIDATE", findings_count=1)
+        add_finding(conn, finding_id="f3", paper_id="p3", finding_type="statistic", detector_name="d", detector_version="0.1", tier="T1", location="Table 1", source_context={"claim": "It does not add up."})
         conn.commit()
         conn.close()
 
@@ -124,7 +126,7 @@ class TestIssueTable(unittest.TestCase):
 
     def test_table_to_the_named_figure_within_four_steps(self):
         steps = 1  # 1: click the row; the page requests these two and scrolls to the block
-        row = self.get("/api/issues?where=Results")["items"][0]
+        row = self.get("/api/issues?view=notices&where=Results")["items"][0]
         self.assertEqual((row["title"], row["where"], row["where_section"]), ("Named figure", "Fig 5AB", "Results"))
         t = self.get("/api/text/" + urllib.parse.quote(row["key"], safe=""))
         loc = t["locations"][0]
@@ -136,30 +138,37 @@ class TestIssueTable(unittest.TestCase):
         self.assertLessEqual(steps, 4)
 
     def test_filters_counts_and_sorting(self):
-        self.assertEqual(self.titles("where=Results"), ["Named figure"])
-        self.assertEqual(self.titles("issue=Paper+mill|Image+duplication+or+alteration&sort=title&order=asc"), ["Named figure", "Screened paper", "Whole paper"])
+        self.assertEqual(self.titles("view=notices&where=Results"), ["Named figure"])
+        self.assertEqual(self.titles("view=notices&issue=Paper+mill|Image+duplication+or+alteration&sort=title&order=asc"), ["Named figure", "Whole paper"])
         self.assertEqual(self.titles("view=analysed&title=paper&year_min=2023&sort=year&order=asc"), ["Clean paper", "Screened paper"])
-        self.assertEqual(self.titles("q=overlapping+panels"), ["Named figure"])
-        self.assertEqual(self.titles("sort=date&order=asc")[:2], ["Named figure", "Whole paper"])
-        facets = self.get("/api/issues?issue=Paper+mill")["facets"]
-        self.assertIn(["Image duplication or alteration", 2], facets["issue"])  # a column's own counts ignore its own filter
+        self.assertEqual(self.titles("view=notices&q=overlapping+panels"), ["Named figure"])
+        self.assertEqual(self.titles("view=notices&sort=date&order=asc"), ["Named figure", "Whole paper"])
+        facets = self.get("/api/issues?view=notices&issue=Paper+mill")["facets"]
+        self.assertIn(["Image duplication or alteration", 1], facets["issue"])  # a column's own counts ignore its own filter
         self.assertEqual(facets["source"], [["Published notice", 1]])
         self.assertNotIn("institution", facets)  # S6: no institution tallies
 
     def test_found_by_others_and_by_us_never_mix(self):
-        got = {v: set(self.titles(f"view={v}")) for v in ("issues", "notices", "analysed", "ours", "clean")}
+        got = {v: set(self.titles(f"view={v}")) for v in ("notices", "analysed", "ours", "clean")}
         self.assertEqual(got["notices"], {"Named figure", "Whole paper"})
         self.assertEqual(got["analysed"], {"Screened paper", "Clean paper"})
         self.assertEqual((got["ours"], got["clean"]), ({"Screened paper"}, {"Clean paper"}))
-        self.assertEqual(got["issues"], got["notices"] | got["ours"])
+        self.assertEqual(set(self.titles("")), got["ours"])  # the default view holds nothing found by others
+        self.assertFalse(got["notices"] & got["analysed"])
         d = self.get("/api/issues?view=analysed")
         self.assertEqual({r["source"] for r in d["items"]}, {"Our check"})
         self.assertEqual(d["views"], {k: len(v) for k, v in got.items()})
+        self.assertNotIn("Found by both", set().union(*got.values()))  # it already has a notice, so only the notice is listed
+        notice = next(r for r in self.get("/api/issues?view=notices")["items"] if r["title"] == "Named figure")
+        self.assertEqual(notice["also_ours"], "ris:p3")
+        self.assertEqual(self.get("/api/issue/ris%3Ap3")["also_notice"], "rw:1")
+        m = self.get("/api/method")
+        self.assertEqual((m["screened"], m["flagged"], m["overlap"]), (2, 1, 1))
         with self.assertRaises(urllib.error.HTTPError):
             self.get("/api/issues?view=nonsense")
 
     def test_degree_is_the_sum_shown_and_drives_filter_and_sort(self):
-        rows = {r["title"]: r for v in ("issues", "clean") for r in self.get(f"/api/issues?view={v}")["items"]}
+        rows = {r["title"]: r for v in ("notices", "ours", "clean") for r in self.get(f"/api/issues?view={v}")["items"]}
         # retraction 2 + content of the paper 2 + one type, one place 0
         self.assertEqual((rows["Named figure"]["degree"], rows["Named figure"]["points"]), ("Moderate", 4))
         self.assertEqual(rows["Whole paper"]["points"], 3)
@@ -168,7 +177,7 @@ class TestIssueTable(unittest.TestCase):
         for r in rows.values():
             if r["degree_parts"]:
                 self.assertEqual(sum(p[2] for p in r["degree_parts"]), r["points"])
-        self.assertEqual(self.titles("degree=Moderate&sort=degree"), ["Named figure", "Whole paper"])
+        self.assertEqual(self.titles("view=notices&degree=Moderate&sort=degree"), ["Named figure", "Whole paper"])
         m = self.get("/api/method")
         self.assertEqual((m["notices"], m["screened"], m["papers_located"]), (2, 2, 1))
         self.assertEqual(sum(n for _, _, n in m["degrees"]), 2)
@@ -180,7 +189,7 @@ class TestIssueTable(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 400)
 
     def test_notices_never_enter_the_screening_funnel(self):
-        self.assertEqual(self.get("/api/pulse")["funnel"]["sampled"], 2)
+        self.assertEqual(self.get("/api/pulse")["funnel"]["sampled"], 3)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,13 @@ body { display: block; height: auto; overflow: auto; font-size: 16px; line-heigh
 #top nav { margin-left: auto; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
 .wrap h2 { margin: 36px 0 8px; font: 600 25px/1.25 var(--serif); }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.plain { width: 100%; border-collapse: collapse; font-size: 16px; }
+.plain th, .plain td { position: static; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); text-align: left; }
+.plain th:last-child, .plain td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.dim { color: var(--ink2); }
+#show-others { margin: 22px 0; min-height: 46px; padding: 0 20px; border: 2px solid var(--theirs); border-radius: 8px; background: #FAF8F3; color: var(--theirs); font-weight: 600; }
+#show-others:hover { background: #E9E4D8; }
 .box { padding: 20px 22px; border-radius: 10px; }
 .box h2 { margin: 0; }
 .box .lead { margin: 4px 0 10px; font-size: 20px; }
