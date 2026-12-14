@@ -5,7 +5,7 @@
   screen.py run --papers 500   take the next papers through every step
   screen.py status             counts so far
 
-This is the DEVELOPMENT corpus, used to build and test the detectors. The first 2,626 papers were a fixed-seed random
+This is the DEVELOPMENT corpus, used to build and test the detectors. The first 2,642 papers were a fixed-seed random
 draw; since 2026-12-14 papers are taken from the most cited journals down, plus a share from arXiv. The preregistered
 Tier A/B/C sample is not touched until that plan is frozen, and papers seen here can be excluded from it.
 """

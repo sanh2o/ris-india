@@ -120,6 +120,7 @@
     if (document.activeElement?.closest?.("#filters") && $("filters").children.length === cs.length) return; // keep typing
     $("filters").innerHTML = cs.map((c) => {
       const v = c.f === "text" || c.f === "facet" ? S.f[c.k] : S.f[`${c.k}_min`] || S.f[`${c.k}_max`];
+      if (!c.f) return "<th></th>";
       if (c.f === "text") return `<th><input id="f-${c.k}" data-k="${c.k}" class="${v ? "set" : ""}" value="${esc(v)}" placeholder="Contains…" aria-label="Filter ${c.t}" autocomplete="off"></th>`;
       const label = !v ? "All" : c.f === "facet" ? v.split("|").join(", ") : `${S.f[`${c.k}_min`] || "…"} – ${S.f[`${c.k}_max`] || "…"}`;
       return `<th><button type="button" id="f-${c.k}" data-pop="${c.k}" class="${v ? "set" : ""}" aria-label="Filter ${c.t}: ${esc(label)}">${esc(label)}</button></th>`;
@@ -296,7 +297,7 @@
     const none = !isNotice ? "Nothing was flagged in this paper."
       : d.notice_text ? "The notice does not name a figure, table or section, so the concern covers the paper as a whole." : "The notice's wording is not openly available. Read it at the publisher to see whether it names a place.";
     $("r-issue").innerHTML = `
-      <p class="found ${whose(d)}"><b>${isNotice ? "Found by others" : "Found by our checks"}</b>${isNotice ? "The journal published a notice about this paper, and Retraction Watch recorded it. RIS-India did not find this." : d.locations.length ? "RIS-India software flagged this. No person has confirmed it, and it may be wrong." : "RIS-India software checked this paper and flagged nothing. That does not mean the paper has no errors."}</p>
+      <p class="found ${whose(d)}"><b>${isNotice ? "Found by others" : d.locations.length ? "Found by our checks" : "Checked by us"}</b>${isNotice ? "The journal published a notice about this paper, and Retraction Watch recorded it. RIS-India did not find this." : d.locations.length ? "RIS-India software flagged this. No person has confirmed it, and it may be wrong." : "RIS-India software checked this paper and flagged nothing. That does not mean the paper has no errors."}</p>
       ${d.also_ours ? `<p>Our checks also flagged something in this paper. <a href="?open=${encodeURIComponent(d.also_ours)}">See our flag</a></p>` : ""}
       ${d.also_notice ? `<p>A journal has also published a notice about this paper. <a href="?open=${encodeURIComponent(d.also_notice)}">See the notice</a></p>` : ""}
       <h3>${isNotice ? "What was reported" : "What was flagged"}</h3>
