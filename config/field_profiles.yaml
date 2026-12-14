@@ -1,0 +1,92 @@
+version: 1
+status: draft
+classification_source: openalex_topics_and_fields
+
+profiles:
+  biomedical_life_sciences:
+    display_name: "Biomedical / Life Sciences"
+    openalex_fields:
+      - "Biochemistry, Genetics and Molecular Biology"
+      - "Immunology and Microbiology"
+      - "Neuroscience"
+      - "Agricultural and Biological Sciences"
+    detectors:
+      t1: ["image_copymove_phash", "stats_grim_grimmer_statcheck", "text_overlap_dup"]
+      t2: ["tortured_phrases_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "high"
+
+  clinical_pharmacy:
+    display_name: "Clinical / Pharmacy"
+    openalex_fields:
+      - "Medicine"
+      - "Nursing"
+      - "Dentistry"
+      - "Health Professions"
+      - "Pharmacology, Toxicology and Pharmaceutics"
+    detectors:
+      t1: ["stats_grim_grimmer_statcheck", "image_copymove_phash", "text_overlap_dup"]
+      t2: ["ctri_registration_mismatch_t2", "tortured_phrases_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "high"
+
+  chemistry_materials:
+    display_name: "Chemistry / Materials"
+    openalex_fields:
+      - "Chemistry"
+      - "Chemical Engineering"
+      - "Materials Science"
+    detectors:
+      t1: ["spectra_curve_reuse", "image_copymove_phash", "text_overlap_dup"]
+      t2: ["tortured_phrases_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "medium-high"
+
+  physics_engineering:
+    display_name: "Physics / Engineering"
+    openalex_fields:
+      - "Physics and Astronomy"
+      - "Engineering"
+      - "Energy"
+      - "Earth and Planetary Sciences"
+      - "Environmental Science"
+    detectors:
+      t1: ["text_overlap_dup", "image_copymove_phash"]
+      t2: ["tortured_phrases_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "medium"
+
+  computer_science:
+    display_name: "Computer Science"
+    openalex_fields:
+      - "Computer Science"
+    detectors:
+      t1: ["text_overlap_dup"]
+      t2: ["tortured_phrases_t2", "ai_marker_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "medium"
+
+  psych_social_econ_mgmt:
+    display_name: "Psychology / Social Science / Economics / Management"
+    openalex_fields:
+      - "Psychology"
+      - "Social Sciences"
+      - "Economics, Econometrics and Finance"
+      - "Business, Management and Accounting"
+      - "Decision Sciences"
+      - "Arts and Humanities"
+    detectors:
+      t1: ["stats_grim_grimmer_statcheck", "text_overlap_dup"]
+      t2: ["tortured_phrases_t2", "reference_integrity_t2"]
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "medium"
+
+  mathematics_theory:
+    display_name: "Mathematics / Theory"
+    openalex_fields:
+      - "Mathematics"
+    detectors:
+      t1: ["text_overlap_dup"]
+      t2: []
+      t3: ["citation_anomalies_t3", "journal_status_t3"]
+    coverage_expectation: "low (documented limitation: plagiarism and duplicate publication only)"

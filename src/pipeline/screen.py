@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""RIS-India's own screen: collect, parse, clean, check, second look, store.
+
+  screen.py frame              list every open-access PubMed Central paper with an affiliation in India, 2015-2025
+  screen.py run --papers 500   take the next papers in a fixed random order through every step
+  screen.py status             counts so far
+
+This is the DEVELOPMENT corpus: a fixed-seed random draw used to build and test the detectors. The preregistered
+Tier A/B/C sample is not touched until that plan is frozen, and papers seen here can be excluded from it.
+"""
+from __future__ import annotations
+
+import argparse
+import calendar
+import fcntl
+import gzip
+import hashlib
+import json
+import re
+import shutil
+import sqlite3
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Any, Optional
+
+MAIN_DIR = Path(__file__).resolve().parents[2]
+for p in (str(MAIN_DIR / "src"), str(MAIN_DIR)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
+from detectors.common import Finding  # noqa: E402
+from pipeline import ai_checks  # noqa: E402
+from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, http_get, load_article, node_text  # noqa: E402
+from pipeline.tracker_db import DEFAULT_DB_PATH, add_finding, connect_rw, init_db, log_event, upsert_batch, upsert_paper, utc_now_iso  # noqa: E402
+from state_machine import validate_transition  # noqa: E402
+
+INTERIM = MAIN_DIR / "data" / "interim"
+FRAME = INTERIM / "frame_development.json.gz"
+PRINTS_DB = CACHE_DIR.parents[1] / "fingerprints.db"  # grows to about 1.5 GB, so it stays out of the Drive backup
+SEED = "ris-india-development-2026"
+YEARS = range(2015, 2026)
+TIER = "Development"
+FETCH = 40
+DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
+LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases)
+VERSIONS = {d.NAME: d.VERSION for d in (*LOCAL, text_overlap, ai_checks)}
+TYPES = {"research-article", "review-article", "systematic-review", "brief-report", "case-report", "rapid-communication", "data-paper", "meta-analysis", "other"}
+OPEN_STATES = ("NO_SIGNAL", "CANDIDATE", "AGENT_TRIAGED")  # states software may redo; anything a person has touched stays put
+
+FIELDS = (
+    ("psych_social_econ_mgmt", r"psycholog|social sci|econom|business|management|education|tourism|finance|sociolog|humanit|marketing"),
+    ("mathematics_theory", r"mathemat|algebra|topolog|fixed point|symmetry \(basel|axioms"),
+    ("computer_science", r"comput(?!ational biol)|artificial intell|machine learning|deep learning|neural network|software|informatics|internet of things|blockchain|algorithm|ieee|sensors \(basel"),
+    ("physics_engineering", r"physic|engineer|energy|optic|photon|mechan|aerosp|solar|micromachin|heliyon.*(?:heat|flow)|nanofluid|heat transfer|turbine|concrete"),
+    ("chemistry_materials", r"chem(?!other|ot)|material|polymer|nano|catal|crystal|rsc adv|acs omega|molecules|corros|spectrosc|synthesis of"),
+    ("clinical_pharmacy", r"clinic|patient|surg|pharm|hospital|medic(?!inal plant)|cureus|anaesth|anesth|cancer|oncol|cardio|pediatr|paediatr|ophthal|dermat|dent|orthop|psychiatr|obstet|radiol|nurs|epidemi|public health|diabet|trial|case report|lancet|bmj"),
+    ("biomedical_life_sciences", r"bio|gene|genom|cell|microb|plant|protein|molecul|immun|virus|viro|ecolog|agri|veterin|animal|crop|insect|parasit|neuro|toxic|food|nutri|physiol|zoo|botan|environment|plos|scientific reports|frontiers"),
+)
+_ORG = re.compile(r"universit|institut|college|hospital|centre|center|laborator|academy|council|vidya|school of|AIIMS|IIT|foundation|limited|ltd", re.I)
+
+
+# ---------------------------------------------------------------- collect
+
+def build_frame() -> list[str]:
+    ids: set[str] = set()
+    counts = {}
+    for y in YEARS:
+        for m in range(1, 13):
+            term = f'India[Affiliation] AND open access[filter] AND {y}/{m:02d}/01:{y}/{m:02d}/{calendar.monthrange(y, m)[1]}[pdat]'
+            r = http_get("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi", {"db": "pmc", "term": term, "retmode": "json", "retmax": 9999, "tool": "ris-india"}).json()["esearchresult"]
+            if int(r["count"]) > len(r["idlist"]):
+                raise RuntimeError(f"{y}-{m}: {r['count']} papers but only {len(r['idlist'])} listed")
+            ids.update(f"PMC{i}" for i in r["idlist"])
+            counts[f"{y}-{m:02d}"] = int(r["count"])
+        print(y, len(ids), flush=True)
+    order = sorted(ids, key=lambda i: hashlib.sha256(f"{SEED}:{i}".encode()).hexdigest())
+    FRAME.write_bytes(gzip.compress(json.dumps({"built_utc": utc_now_iso(), "seed": SEED, "query": "India[Affiliation] AND open access[filter], by month of publication", "months": counts, "order": order}).encode()))
+    return order
+
+
+def frame() -> dict[str, Any]:
+    if not FRAME.is_file():
+        raise SystemExit("No frame yet. Run: screen.py frame")
+    return json.loads(gzip.decompress(FRAME.read_bytes()))
+
+
+# ---------------------------------------------------------------- parse and clean
+
+def describe(article, paper: Paper) -> dict[str, Any]:
+    meta = article.find("./front/article-meta")
+    title = node_text(meta.find("./title-group/article-title")) if meta is not None else ""
+    journal = node_text(article.find("./front/journal-meta//journal-title"))
+    subjects = " ".join(node_text(s) for s in article.findall("./front/article-meta/article-categories//subject"))
+    insts = []
+    for aff in article.findall("./front/article-meta//aff"):
+        text = clean(node_text(aff, skip=("label", "email")))
+        if re.search(r"\bIndia\b", text):
+            named = [clean(node_text(x)) for x in aff.iter("institution")] or [p.strip() for p in re.split(r"[,;]", text)]
+            orgs = [p for p in named if _ORG.search(p)]
+            orgs = [re.sub(r"^(?:\d+|[a-z*†‡#])\W*(?=[A-Z])", "", p).strip(" ,;.()") for p in orgs]
+            best = next((p for p in orgs if re.search(r"universit|institute|college|hospital|AIIMS", p, re.I)), orgs[0] if orgs else "")
+            if best and best[:90] not in insts:
+                insts.append(best[:90])
+    return {
+        "title": title[:500], "venue": journal[:200], "doi": paper.doi.lower(), "year": paper.published.year if paper.published else None,
+        "institution_name": "; ".join(insts[:3]), "field_profile": field_of(journal, title, subjects),
+    }
+
+
+def field_of(journal: str, title: str, subjects: str) -> str:
+    for text in (journal, f"{title} {subjects}"):  # the journal's name is the better guide; general journals fall through to the title
+        if re.search(r"plos one|scientific reports|heliyon|peerj$|f1000|royal society open|data in brief|methodsx", text, re.I):
+            continue
+        for name, rx in FIELDS:
+            if re.search(rx, text, re.I):
+                return name
+    return "other_unmapped"
+
+
+# ---------------------------------------------------------------- check
+
+class Screen:
+    def __init__(self, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, ai_usd: float = 0.0) -> None:
+        init_db(db)
+        self.db = connect_rw(db)
+        self.prints = sqlite3.connect(str(prints))
+        self.prints.execute("PRAGMA journal_mode=WAL")
+        self.budget = ai_checks.Budget(ai_usd * 0.8)  # reading abstracts against results
+        self.second = ai_checks.Budget(ai_usd * 0.2)  # kept back so every flag gets its second look
+        self.stats: Counter[str] = Counter()
+
+    def _move(self, pid: str, now: str, to: str) -> str:
+        validate_transition(pid, now, to, MAIN_DIR / "approvals")
+        return to
+
+    def one(self, pmcid: str) -> str:
+        article = load_article(pmcid)
+        base: dict[str, Any] = {"paper_id": pmcid, "tier": TIER}
+        if article is None:
+            upsert_paper(self.db, **base, state=self._move(pmcid, "QUEUED", "NOT_SCREENED:fetch_blocked"))
+            return "not_screened"
+        paper = Paper(article, pmcid)
+        base.update(describe(article, paper))
+        state = self._move(pmcid, "QUEUED", "FETCHED")
+        lang = (article.get("{http://www.w3.org/XML/1998/namespace}lang") or "en")[:2].lower()
+        why = "no_oa" if not paper.has_text else "non_english" if lang != "en" else "unsupported_field" if article.get("article-type", "other") not in TYPES else ""
+        if why:
+            upsert_paper(self.db, **base, state=self._move(pmcid, state, f"NOT_SCREENED:{why}"), oa_source="" if why == "no_oa" else "PubMed Central")
+            return "not_screened"
+
+        findings: list[Finding] = []
+        checked: dict[str, int] = {}
+        for d in LOCAL:
+            got, n = d.run(paper)
+            findings += got
+            checked[d.NAME] = n
+        got, checked[text_overlap.NAME] = text_overlap.run(paper, self.prints, lambda i: Paper(a, i) if (a := load_article(i)) is not None else None)
+        findings += got
+        flags = []
+        ai = ai_checks.number_mismatch(paper, self.budget) if self.budget.limit else None
+        if ai is None:
+            flags.append("number_mismatch not run")
+        else:
+            findings += ai
+            checked[ai_checks.NAME] = 1
+        state = self._move(pmcid, state, "SCREENED")
+        state = self._move(pmcid, state, "CANDIDATE" if findings else "NO_SIGNAL")
+        looks = ai_checks.second_look(paper, findings, self.second) if findings and self.second.limit else None
+        if looks is not None:
+            state = self._move(pmcid, state, "AGENT_TRIAGED")
+
+        self.db.execute("DELETE FROM findings WHERE paper_id = ?", (pmcid,))
+        run = [n for n in VERSIONS if n in checked]
+        upsert_paper(self.db, **base, state=state, detectors_run=run, highest_signal_tier=min((f.tier for f in findings), default=""), findings_count=len(findings),
+                     max_score_ratio=max((f.score / f.threshold for f in findings if f.threshold), default=0.0), oa_source="PubMed Central", screened_at=utc_now_iso(),
+                     detector_versions={n: VERSIONS[n] for n in run}, coverage_flags=flags + [f"{n} checked {c}" for n, c in checked.items()])
+        where = {b["k"]: b for b in paper.blocks}
+        for i, f in enumerate(findings):
+            add_finding(self.db, finding_id=f"{pmcid}-{i + 1}", paper_id=pmcid, finding_type=f.kind, detector_name=f.detector, detector_version=f.version, tier=f.tier, score=f.score, threshold=f.threshold,
+                        location=f.label, review_state="AGENT_TRIAGED" if looks else "CANDIDATE", evidence=f.evidence,
+                        source_context={"block": f.block, "section": where[f.block]["section"], "section_type": where[f.block]["section_type"], "quote": f.quote[:900], "claim": f.claim, "second_look": looks[i] if looks else None, "oa_url": f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/"})
+            self.stats[f.detector] += 1
+        return "flagged" if findings else "no_signal"
+
+    def redo(self) -> list[str]:
+        """Papers checked with an older detector version. Papers a person has reviewed are never redone."""
+        q = f"SELECT paper_id, detector_versions_json v FROM papers WHERE tier = ? AND state IN ({','.join('?' * len(OPEN_STATES))})"
+        return [r["paper_id"] for r in self.db.execute(q, (TIER, *OPEN_STATES)) if any(VERSIONS.get(k) != v for k, v in json.loads(r["v"]).items())]
+
+
+def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = PRINTS_DB, order: Optional[list[str]] = None, quiet: bool = False) -> Counter:
+    free = shutil.disk_usage(MAIN_DIR).free / 1e9
+    if free < DISK_FLOOR_GB:
+        raise SystemExit(f"Stopped: {free:.0f} GB free is under the {DISK_FLOOR_GB} GB floor")
+    s = Screen(db, prints, ai_usd)
+    order = order if order is not None else frame()["order"]
+    have = {r[0] for r in s.db.execute("SELECT paper_id FROM papers")}
+    old = s.redo()
+    todo = old[:papers] + [p for p in order if p not in have][:max(0, papers - len(old))]
+    batch, started = f"dev-{utc_now_iso()[:16]}", utc_now_iso()
+    total: Counter[str] = Counter()
+    note = dict(batch_id=batch, tier=TIER, institution_name="Random draw, all institutions", field_profile="all", total_target=len(todo), started_at=started)
+    for a in range(0, len(todo), FETCH):
+        part = todo[a:a + FETCH]
+        try:
+            fetch_articles(part)
+        except Exception as exc:  # leave these unrecorded so the next run takes them again
+            total["fetch_failed"] += len(part)
+            log_event(s.db, event_type="fetch_failed", batch_label=batch, tier=TIER, detail=f"{len(part)} papers: {str(exc)[:160]}", level="warning")
+            s.db.commit()
+            if total["fetch_failed"] >= 5 * FETCH:
+                break
+            continue
+        for p in part:
+            try:
+                total[s.one(p)] += 1
+            except Exception as exc:
+                total["error"] += 1
+                log_event(s.db, event_type="screen_error", batch_label=batch, tier=TIER, paper_id=p, detail=f"{type(exc).__name__}: {str(exc)[:160]}", level="error")
+        upsert_batch(s.db, **note, status="running", processed=a + len(part))
+        s.db.commit()
+        s.prints.commit()
+        if not quiet:
+            print(f"{a + len(part)}/{len(todo)} {dict(total)} ai ${s.budget.usd + s.second.usd:.4f}", flush=True)
+    upsert_batch(s.db, **note, status="done", processed=len(todo))
+    summary = f"{len(todo)} papers: {total['no_signal']} no signal, {total['flagged']} flagged, {total['not_screened']} not screened, {total['error']} errors, {total['fetch_failed']} fetch failures; AI {s.budget.calls + s.second.calls} calls ${s.budget.usd + s.second.usd:.4f}, {s.budget.errors + s.second.errors} errors, {s.budget.cut_off + s.second.cut_off} cut off"
+    log_event(s.db, event_type="batch_done", batch_label=batch, tier=TIER, detail=summary)
+    s.db.commit()
+    print(summary, dict(s.stats), s.budget.last_error or s.second.last_error, flush=True)
+    s.db.close()
+    s.prints.close()
+    return total
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", choices=("frame", "run", "status"))
+    ap.add_argument("--papers", type=int, default=100)
+    ap.add_argument("--ai-usd", type=float, default=0.0, help="most to spend on OpenRouter in this run; 0 means local detectors only")
+    a = ap.parse_args()
+    if a.step == "frame":
+        print(len(build_frame()), "papers in the frame")
+    elif a.step == "status":
+        c = connect_rw()
+        for r in c.execute("SELECT state, COUNT(*) n FROM papers GROUP BY 1 ORDER BY 2 DESC"):
+            print(f"{r['n']:>7} {r['state']}")
+    else:
+        with (INTERIM / "screen.lock").open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print("Another run is in progress")
+                return 0
+            t = time.time()
+            run(a.papers, a.ai_usd)
+            print(f"{time.time() - t:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

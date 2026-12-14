@@ -1,0 +1,224 @@
+{
+  "generated_utc": "2026-12-14T17:46:07Z",
+  "source": "Crossref Retraction Watch dataset (open CSV)",
+  "source_url": "https://gitlab.com/crossref/retraction-watch-data/-/raw/main/retraction_watch.csv",
+  "source_sha256": "3d67061fa9e11cc378e57bc338bfe53088c1d314b027b76fb3ec2c4d33bf1061",
+  "source_bytes": 68829579,
+  "caveat": "Raw historical Retraction Watch record counts matched by Country=='India' and unnormalized affiliation strings. These are raw counts, NOT institution rates, and must not be compared without screening denominators.",
+  "total_global_records": 74601,
+  "total_india_records": 6889,
+  "india_share_pct": 9.23,
+  "by_retraction_nature": {
+    "Correction": 132,
+    "Expression of concern": 217,
+    "Reinstatement": 5,
+    "Retraction": 6535
+  },
+  "by_retraction_year": {
+    "1980": 1,
+    "1991": 1,
+    "1992": 1,
+    "1993": 1,
+    "1994": 1,
+    "1997": 1,
+    "1998": 1,
+    "2000": 2,
+    "2001": 1,
+    "2002": 2,
+    "2004": 8,
+    "2005": 5,
+    "2006": 6,
+    "2007": 24,
+    "2008": 44,
+    "2009": 44,
+    "2010": 79,
+    "2011": 77,
+    "2012": 88,
+    "2013": 111,
+    "2014": 91,
+    "2015": 121,
+    "2016": 161,
+    "2017": 126,
+    "2018": 198,
+    "2019": 191,
+    "2020": 233,
+    "2021": 335,
+    "2022": 1221,
+    "2023": 903,
+    "2024": 1043,
+    "2025": 1127,
+    "2026": 641
+  },
+  "by_tier_bucket": {
+    "other_indian_institutions": 4674,
+    "tier_a_proposed": 409,
+    "tier_b_proposed": 1436,
+    "tier_c_indian_proposed": 370
+  },
+  "by_field_profile": {
+    "biomedical_life_sciences": 1212,
+    "chemistry_materials": 973,
+    "clinical_pharmacy": 2089,
+    "computer_science": 1558,
+    "mathematics_theory": 109,
+    "other_unmapped": 121,
+    "physics_engineering": 596,
+    "psych_social_econ_mgmt": 231
+  },
+  "by_reason_category_mentions": {
+    "authorship_or_affiliation_concern": 583,
+    "data_or_statistical_concern": 3523,
+    "ethics_or_methodology_other": 991,
+    "image_duplication_or_manipulation": 1061,
+    "paper_mill_or_peer_review_concern": 3703,
+    "text_or_article_duplication": 920
+  },
+  "tier_x_field_profile": {
+    "other_indian_institutions": {
+      "biomedical_life_sciences": 850,
+      "chemistry_materials": 649,
+      "clinical_pharmacy": 1332,
+      "computer_science": 1133,
+      "mathematics_theory": 71,
+      "other_unmapped": 83,
+      "physics_engineering": 395,
+      "psych_social_econ_mgmt": 161
+    },
+    "tier_a_proposed": {
+      "biomedical_life_sciences": 116,
+      "chemistry_materials": 51,
+      "clinical_pharmacy": 162,
+      "computer_science": 13,
+      "mathematics_theory": 5,
+      "other_unmapped": 1,
+      "physics_engineering": 42,
+      "psych_social_econ_mgmt": 19
+    },
+    "tier_b_proposed": {
+      "biomedical_life_sciences": 169,
+      "chemistry_materials": 245,
+      "clinical_pharmacy": 496,
+      "computer_science": 310,
+      "mathematics_theory": 9,
+      "other_unmapped": 31,
+      "physics_engineering": 134,
+      "psych_social_econ_mgmt": 42
+    },
+    "tier_c_indian_proposed": {
+      "biomedical_life_sciences": 77,
+      "chemistry_materials": 28,
+      "clinical_pharmacy": 99,
+      "computer_science": 102,
+      "mathematics_theory": 24,
+      "other_unmapped": 6,
+      "physics_engineering": 25,
+      "psych_social_econ_mgmt": 9
+    }
+  },
+  "tier_x_reason_category": {
+    "other_indian_institutions": {
+      "authorship_or_affiliation_concern": 378,
+      "data_or_statistical_concern": 2236,
+      "ethics_or_methodology_other": 641,
+      "image_duplication_or_manipulation": 725,
+      "paper_mill_or_peer_review_concern": 2454,
+      "text_or_article_duplication": 700
+    },
+    "tier_a_proposed": {
+      "authorship_or_affiliation_concern": 36,
+      "data_or_statistical_concern": 209,
+      "ethics_or_methodology_other": 82,
+      "image_duplication_or_manipulation": 134,
+      "paper_mill_or_peer_review_concern": 93,
+      "text_or_article_duplication": 78
+    },
+    "tier_b_proposed": {
+      "authorship_or_affiliation_concern": 141,
+      "data_or_statistical_concern": 893,
+      "ethics_or_methodology_other": 234,
+      "image_duplication_or_manipulation": 137,
+      "paper_mill_or_peer_review_concern": 944,
+      "text_or_article_duplication": 97
+    },
+    "tier_c_indian_proposed": {
+      "authorship_or_affiliation_concern": 28,
+      "data_or_statistical_concern": 185,
+      "ethics_or_methodology_other": 34,
+      "image_duplication_or_manipulation": 65,
+      "paper_mill_or_peer_review_concern": 212,
+      "text_or_article_duplication": 45
+    }
+  },
+  "field_profile_x_reason_category": {
+    "biomedical_life_sciences": {
+      "authorship_or_affiliation_concern": 211,
+      "data_or_statistical_concern": 674,
+      "ethics_or_methodology_other": 114,
+      "image_duplication_or_manipulation": 424,
+      "paper_mill_or_peer_review_concern": 468,
+      "text_or_article_duplication": 153
+    },
+    "chemistry_materials": {
+      "authorship_or_affiliation_concern": 66,
+      "data_or_statistical_concern": 570,
+      "ethics_or_methodology_other": 182,
+      "image_duplication_or_manipulation": 281,
+      "paper_mill_or_peer_review_concern": 381,
+      "text_or_article_duplication": 126
+    },
+    "clinical_pharmacy": {
+      "authorship_or_affiliation_concern": 152,
+      "data_or_statistical_concern": 1125,
+      "ethics_or_methodology_other": 400,
+      "image_duplication_or_manipulation": 277,
+      "paper_mill_or_peer_review_concern": 1012,
+      "text_or_article_duplication": 297
+    },
+    "computer_science": {
+      "authorship_or_affiliation_concern": 60,
+      "data_or_statistical_concern": 723,
+      "ethics_or_methodology_other": 116,
+      "image_duplication_or_manipulation": 15,
+      "paper_mill_or_peer_review_concern": 1311,
+      "text_or_article_duplication": 123
+    },
+    "mathematics_theory": {
+      "authorship_or_affiliation_concern": 2,
+      "data_or_statistical_concern": 45,
+      "ethics_or_methodology_other": 16,
+      "paper_mill_or_peer_review_concern": 47,
+      "text_or_article_duplication": 34
+    },
+    "other_unmapped": {
+      "authorship_or_affiliation_concern": 5,
+      "data_or_statistical_concern": 55,
+      "ethics_or_methodology_other": 20,
+      "image_duplication_or_manipulation": 2,
+      "paper_mill_or_peer_review_concern": 81,
+      "text_or_article_duplication": 19
+    },
+    "physics_engineering": {
+      "authorship_or_affiliation_concern": 67,
+      "data_or_statistical_concern": 234,
+      "ethics_or_methodology_other": 104,
+      "image_duplication_or_manipulation": 56,
+      "paper_mill_or_peer_review_concern": 274,
+      "text_or_article_duplication": 120
+    },
+    "psych_social_econ_mgmt": {
+      "authorship_or_affiliation_concern": 20,
+      "data_or_statistical_concern": 97,
+      "ethics_or_methodology_other": 39,
+      "image_duplication_or_manipulation": 6,
+      "paper_mill_or_peer_review_concern": 129,
+      "text_or_article_duplication": 48
+    }
+  },
+  "validation_family_sizes": {
+    "image": 1061,
+    "other": 1092,
+    "paper_mill_text": 3703,
+    "plagiarism_duplication": 920,
+    "stats_data": 3523
+  }
+}

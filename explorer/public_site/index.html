@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Research Integrity Screen India</title>
+  <meta name="description" content="Open checks for numbers, references and text that do not add up in research papers with an Indian affiliation.">
+  <link rel="stylesheet" href="explorer.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><h1>Research Integrity Screen <span>India</span></h1><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="./" aria-current="page">Results</a><a href="method.html">Methodology</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap">
+    <div class="two">
+      <section class="box ours">
+        <h2>Found by our checks</h2>
+        <p class="lead"><b data-v="flagged"></b> of <b data-v="screened"></b> papers flagged</p>
+        <p>Our software read these papers and flagged something that does not add up. <b data-v="standing"></b> still stand after an AI second look for ordinary explanations. No flag is confirmed until a person reviews it: <b data-v="person_reviewed"></b> reviewed so far. No flagged paper is named here.</p>
+        <table><thead><tr><th>Check</th><th>Papers flagged</th></tr></thead><tbody id="checks"></tbody></table>
+        <p>Papers are read in batches, in random order, from <b data-v="frame"></b> open-access papers. Last updated <span data-v="updated_utc"></span>.</p>
+      </section>
+      <section class="box theirs">
+        <h2>Found by others</h2>
+        <p class="lead"><b data-v="notices"></b> published notices</p>
+        <p>Journals have already published a retraction, correction or expression of concern for these papers, and Retraction Watch recorded it. We only read and organise them.</p>
+        <table><thead><tr><th>Most common issues</th><th>Papers</th></tr></thead><tbody id="common"></tbody></table>
+        <p>They are whatever journals chose to publish, so they are not a rate for any field or institution.</p>
+      </section>
+    </div>
+    <h2 id="notices">Explore the published notices</h2>
+    <p>Filter or sort any column. Titles are left out of the public table; look papers up at <a href="https://retractiondatabase.org/">Retraction Watch</a>.</p>
+    <div class="filters" id="filters"></div>
+    <p id="count" aria-live="polite"></p>
+    <div class="scroll"><table id="table"><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
+    <button id="more" type="button" hidden>Show 100 more</button>
+  </main>
+  <script src="site.js"></script>
+</body>
+</html>

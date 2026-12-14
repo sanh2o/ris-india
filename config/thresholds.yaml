@@ -1,0 +1,27 @@
+version: 0
+frozen: false
+min_institution_sample_n: 200
+disclosure_wait_days: 60
+
+detectors:
+  image_copymove_phash:
+    tier: T1
+    status: planned
+    phash_max_hamming: null
+    orb_inlier_min: null
+  stats_grim_grimmer_statcheck:
+    tier: T1
+    status: planned
+    p_value_tolerance: null
+  text_overlap_dup:
+    tier: T1
+    status: planned
+    min_shingle_jaccard: null
+  spectra_curve_reuse:
+    tier: T1
+    status: planned
+    min_aligned_r2: null
+  tortured_phrases_t2:
+    tier: T2
+    status: planned
+    min_phrase_hits: null

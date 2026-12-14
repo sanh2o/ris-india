@@ -1,0 +1,13 @@
+data/raw/*
+data/interim/*
+!.gitkeep
+logs/
+evidence/
+approvals/
+outbox/
+.env
+__pycache__/
+*.py[cod]
+*.log
+*.pid
+*.db

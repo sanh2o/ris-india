@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIS-India pipeline status</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div class="masthead-left">
+        <a class="back-link" href="./">← Issues table</a> <a class="back-link" href="method" style="margin-left:16px">Methodology</a>
+        <div class="title-row">
+          <h1>Research Integrity Screen (RIS-India)</h1>
+          <span class="badge badge-owner">OWNER TAILNET · INTERNAL</span>
+          <span id="legal-badge" class="badge badge-warn">S9 LEGAL: PENDING</span>
+        </div>
+        <p class="subtitle">
+          Live pipeline telemetry, S1–S9 safeguard enforcement, and the 50-institution pre-registered frame.
+          <em>"No signal is also a result."</em>
+        </p>
+      </div>
+      <div class="masthead-right">
+        <div class="sse-pill" id="sse-status">
+          <span class="pulse-dot" id="sse-dot"></span>
+          <span id="sse-label">Connecting live stream…</span>
+        </div>
+        <div class="meta-mono" id="last-updated">Updated: —</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="pipeline-strip">
+    <div class="wrap strip-grid">
+      <div class="strip-cell">
+        <span class="k">GATE</span>
+        <span class="v mono" id="strip-gate">G0</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">THROUGHPUT (1H / 24H)</span>
+        <span class="v mono" id="strip-throughput">0 / 0</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">ACTIVE BATCH</span>
+        <span class="v" id="strip-batch">Idle · G0 Setup</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">ERRORS (24H)</span>
+        <span class="v mono" id="strip-errors">0</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">OPENROUTER DEEPSEEK</span>
+        <span class="v mono" id="strip-budget">$0.00 / $10.00</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">DISK FREE</span>
+        <span class="v mono" id="strip-disk">— GB</span>
+      </div>
+      <div class="strip-cell">
+        <span class="k">S1–S9 GUARDS</span>
+        <span class="v mono" id="strip-guards">Checking…</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="funnel-bar">
+    <div class="wrap">
+      <div class="funnel-header">
+        <span class="funnel-title">Live Screening Funnel (§7.4)</span>
+        <span class="funnel-note">Every sampled paper remains in the denominator, including <code>NO_SIGNAL</code> and <code>NOT_SCREENED</code>.</span>
+      </div>
+      <div class="funnel-steps" id="funnel-steps"></div>
+    </div>
+  </section>
+
+  <nav class="tabs-bar">
+    <div class="wrap tabs-inner" role="tablist">
+      <button class="tab-btn active" data-tab="telemetry" role="tab">Live Telemetry</button>
+      <button class="tab-btn" data-tab="baseline" role="tab">RW India Baseline</button>
+      <button class="tab-btn" data-tab="sampling" role="tab">Sampling Frame (50)</button>
+      <button class="tab-btn" data-tab="safeguards" role="tab">Safeguards &amp; Gates</button>
+    </div>
+  </nav>
+
+  <main class="wrap main-content">
+    <!-- TAB 1: LIVE TELEMETRY -->
+    <section id="tab-telemetry" class="tab-panel active">
+      <div class="editorial-head">
+        <div class="kicker">ICA-Style Live Observatory</div>
+        <h2>Pipeline Stream, Gate Progress &amp; Validation Readiness</h2>
+        <p>Watches pipeline ingestion, state transitions, OpenRouter DeepSeek spend, and Gate G1 positive pools as batches execute.</p>
+      </div>
+
+      <div class="cards-2col">
+        <article class="card">
+          <div class="card-head">
+            <h3>Live Event Feed</h3>
+            <span class="mono muted" id="events-count">0 events</span>
+          </div>
+          <div id="event-feed" class="event-feed"></div>
+        </article>
+
+        <div class="stack">
+          <article class="card">
+            <div class="card-head">
+              <h3>Gate Progress (G0 → G7)</h3>
+              <span class="mono" id="gate-pill">Gate G0</span>
+            </div>
+            <div id="gate-roadmap" class="gate-list"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3>Gate G1 Positive Validation Pools (India RW)</h3>
+              <span class="mono muted">Crossref RW CSV</span>
+            </div>
+            <div id="validation-pools" class="kv-grid"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h3>State Breakdown (§5)</h3>
+              <span class="mono muted">Live SQLite</span>
+            </div>
+            <div id="state-breakdown" class="kv-grid"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RW INDIA BASELINE -->
+    <section id="tab-baseline" class="tab-panel">
+      <div class="editorial-head">
+        <div class="kicker">Crossref Retraction Watch Baseline · Aggregate Only</div>
+        <h2>India-Affiliated Retraction &amp; Notice Profile</h2>
+        <p id="rw-caveat">Raw historical Retraction Watch record counts matched by Country == India and unnormalized affiliation strings. These are raw counts, NOT screening rates.</p>
+      </div>
+
+      <div class="cards-3col" id="rw-kpis"></div>
+
+      <div class="cards-2col">
+        <article class="card">
+          <div class="card-head"><h3>By Retraction Nature</h3></div>
+          <div id="rw-nature-table"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>By Proposed Tier Bucket (Raw Counts)</h3></div>
+          <div id="rw-tier-table"></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Tier Bucket × Field Profile</h3>
+          <span class="mono muted">Aggregate counts only (S1–S3)</span>
+        </div>
+        <div class="table-scroll" id="rw-tier-field-matrix"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3>Field Profile × Neutral Evidence Category (Multi-label Mentions)</h3>
+          <span class="mono muted">S2 evidence-only taxonomy</span>
+        </div>
+        <div class="table-scroll" id="rw-field-reason-matrix"></div>
+      </article>
+    </section>
+
+    <!-- TAB 4: SAMPLING FRAME -->
+    <section id="tab-sampling" class="tab-panel">
+      <div class="editorial-head">
+        <div class="kicker">Pre-registration · Unfrozen Draft</div>
+        <h2>50 Verified Institutions (ROR v2 + OpenAlex)</h2>
+        <p>Default alphabetical order (Safeguard S6). Institution-level detection rates remain suppressed until <code>n &gt;= 200</code> screened papers per cell with 95% CIs and comparator.</p>
+      </div>
+
+      <article class="card controls-card">
+        <div class="filters-grid">
+          <input id="inst-q" type="search" placeholder="Filter institution, ROR, or domain…">
+          <select id="inst-tier">
+            <option value="">All Tiers (50)</option>
+            <option value="A">Tier A — Top Public (20)</option>
+            <option value="B">Tier B — New Private (14)</option>
+            <option value="C1">Tier C1 — Indian Comparators (10)</option>
+            <option value="C2">Tier C2 — Intl Reference (6)</option>
+          </select>
+        </div>
+      </article>
+
+      <article class="card table-card">
+        <div class="table-meta">
+          <span id="inst-count" class="mono">50 institutions</span>
+          <span class="mono muted">Default sort: alphabetical (S6)</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Institution</th>
+                <th>Tier</th>
+                <th>Group</th>
+                <th>Founded</th>
+                <th>ROR ID</th>
+                <th>OpenAlex ID</th>
+                <th>Domain</th>
+                <th>Sampled</th>
+                <th>Screened</th>
+                <th>Rate (S6 Gate)</th>
+              </tr>
+            </thead>
+            <tbody id="inst-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 5: SAFEGUARDS & GATES -->
+    <section id="tab-safeguards" class="tab-panel">
+      <div class="editorial-head">
+        <div class="kicker">Hard Enforcements · Automated Push Blockers</div>
+        <h2>Safeguards S1–S9, Governance &amp; Human Queue</h2>
+        <p>Automated checks in <code>src/guards/publish_guard.py</code> block every push on violation. Public release remains gated on S9 legal advice (BNS s.356).</p>
+      </div>
+      <div class="cards-2col">
+        <article class="card">
+          <div class="card-head"><h3>Live Safeguard Status</h3></div>
+          <div id="safeguards-list"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>Waiting on Human Decisions</h3></div>
+          <div id="human-queue"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="status.js"></script>
+</body>
+</html>

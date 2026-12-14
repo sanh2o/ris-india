@@ -1,0 +1,919 @@
+version: 0
+status: draft_pending_approval
+snapshot_date: '2026-12-14'
+institutions:
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Science Bangalore
+  ror: https://ror.org/04dese585
+  ror_id: 04dese585
+  openalex_id: I59270414
+  openalex_works_total: 89253
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1909
+  founded_or_deemed_year: 1909
+  domains:
+  - iisc.ac.in
+  rw_aliases:
+  - indian institute of science
+  - iisc
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Madras
+  ror: https://ror.org/03v0r5n49
+  ror_id: 03v0r5n49
+  openalex_id: I24676775
+  openalex_works_total: 66962
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1959
+  founded_or_deemed_year: 1959
+  domains:
+  - iitm.ac.in
+  rw_aliases:
+  - indian institute of technology madras
+  - iit madras
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Delhi
+  ror: https://ror.org/049tgcd06
+  ror_id: 049tgcd06
+  openalex_id: I68891433
+  openalex_works_total: 71052
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1961
+  founded_or_deemed_year: 1961
+  domains:
+  - iitd.ac.in
+  rw_aliases:
+  - indian institute of technology delhi
+  - iit delhi
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Bombay
+  ror: https://ror.org/02qyf5152
+  ror_id: 02qyf5152
+  openalex_id: I162827531
+  openalex_works_total: 66441
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1958
+  founded_or_deemed_year: 1958
+  domains:
+  - iitb.ac.in
+  rw_aliases:
+  - indian institute of technology bombay
+  - iit bombay
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Kanpur
+  ror: https://ror.org/05pjsgx75
+  ror_id: 05pjsgx75
+  openalex_id: I94234084
+  openalex_works_total: 50742
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1959
+  founded_or_deemed_year: 1959
+  domains:
+  - iitk.ac.in
+  rw_aliases:
+  - indian institute of technology kanpur
+  - iit kanpur
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Kharagpur
+  ror: https://ror.org/03w5sq511
+  ror_id: 03w5sq511
+  openalex_id: I145894827
+  openalex_works_total: 71656
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1951
+  founded_or_deemed_year: 1951
+  domains:
+  - iitkgp.ac.in
+  rw_aliases:
+  - indian institute of technology kharagpur
+  - iit kharagpur
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Roorkee
+  ror: https://ror.org/00582g326
+  ror_id: 00582g326
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1847
+  founded_or_deemed_year: 1847
+  domains:
+  - iitr.ac.in
+  rw_aliases:
+  - indian institute of technology roorkee
+  - iit roorkee
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Guwahati
+  ror: https://ror.org/0022nd079
+  ror_id: 0022nd079
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1994
+  founded_or_deemed_year: 1994
+  domains:
+  - iitg.ac.in
+  rw_aliases:
+  - indian institute of technology guwahati
+  - iit guwahati
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Technology Hyderabad
+  ror: https://ror.org/01j4v3x97
+  ror_id: 01j4v3x97
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  established_ror: 2008
+  founded_or_deemed_year: 2008
+  domains:
+  - iith.ac.in
+  rw_aliases:
+  - indian institute of technology hyderabad
+  - iit hyderabad
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Science Education and Research Pune
+  ror: https://ror.org/028qa3n13
+  ror_id: 028qa3n13
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2006
+  founded_or_deemed_year: 2006
+  domains:
+  - iiserpune.ac.in
+  rw_aliases:
+  - iiser pune
+  - science education and research pune
+- tier: A
+  group: INI / NIRF Public
+  display_name: Indian Institute of Science Education and Research Kolkata
+  ror: https://ror.org/00djv2c17
+  ror_id: 00djv2c17
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2006
+  founded_or_deemed_year: 2006
+  domains:
+  - iiserkol.ac.in
+  rw_aliases:
+  - iiser kolkata
+  - science education and research kolkata
+- tier: A
+  group: INI / NIRF Medical
+  display_name: All India Institute of Medical Sciences
+  ror: https://ror.org/02dwcqs71
+  ror_id: 02dwcqs71
+  openalex_id: I63739035
+  openalex_works_total: 78286
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1956
+  founded_or_deemed_year: 1956
+  domains:
+  - aiims.gov.in
+  rw_aliases:
+  - all india institute of medical sciences
+  - aiims
+- tier: A
+  group: INI / NIRF Medical
+  display_name: Post Graduate Institute of Medical Education and Research
+  ror: https://ror.org/009nfym65
+  ror_id: 009nfym65
+  openalex_id: I45294948
+  openalex_works_total: 51159
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1962
+  founded_or_deemed_year: 1962
+  domains: []
+  rw_aliases:
+  - pgimer
+  - post graduate institute of medical education
+- tier: A
+  group: INI / NIRF Medical
+  display_name: Jawaharlal Institute of Post Graduate Medical Education and Research
+  ror: https://ror.org/02fq2px14
+  ror_id: 02fq2px14
+  openalex_id: I61923386
+  openalex_works_total: 15725
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1823
+  founded_or_deemed_year: 1823
+  domains:
+  - jipmer.edu.in
+  rw_aliases:
+  - jipmer
+  - jawaharlal institute of post
+- tier: A
+  group: INI / NIRF Pharmacy
+  display_name: National Institute of Pharmaceutical Education and Research
+  ror: https://ror.org/025qtp564
+  ror_id: 025qtp564
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2008
+  founded_or_deemed_year: 1998
+  domains: []
+  rw_aliases:
+  - national institute of pharmaceutical education and research
+  - niper
+- tier: A
+  group: NIRF Public Univ
+  display_name: University of Delhi
+  ror: https://ror.org/04gzb2213
+  ror_id: 04gzb2213
+  openalex_id: I110166357
+  openalex_works_total: 85801
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1922
+  founded_or_deemed_year: 1922
+  domains:
+  - du.ac.in
+  rw_aliases:
+  - university of delhi
+  - delhi university
+- tier: A
+  group: NIRF Public Univ
+  display_name: Banaras Hindu University
+  ror: https://ror.org/04cdn2797
+  ror_id: 04cdn2797
+  openalex_id: I91357014
+  openalex_works_total: 65474
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1916
+  founded_or_deemed_year: 1916
+  domains:
+  - bhu.ac.in
+  rw_aliases:
+  - banaras hindu university
+- tier: A
+  group: NIRF Public Univ
+  display_name: Jadavpur University
+  ror: https://ror.org/02af4h012
+  ror_id: 02af4h012
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1955
+  founded_or_deemed_year: 1955
+  domains:
+  - jadavpuruniversity.in
+  rw_aliases:
+  - jadavpur university
+- tier: A
+  group: NIRF Public Univ
+  display_name: University of Hyderabad
+  ror: https://ror.org/04a7rxb17
+  ror_id: 04a7rxb17
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1974
+  founded_or_deemed_year: 1974
+  domains:
+  - uohyd.ac.in
+  rw_aliases:
+  - university of hyderabad
+- tier: A
+  group: INI / Research
+  display_name: Tata Institute of Fundamental Research
+  ror: https://ror.org/03ht1xw27
+  ror_id: 03ht1xw27
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1945
+  founded_or_deemed_year: 1945
+  domains:
+  - tifr.res.in
+  rw_aliases:
+  - tata institute of fundamental research
+  - tifr
+- tier: B
+  group: Private (Deemed 2001–2004)
+  display_name: Vellore Institute of Technology University
+  ror: https://ror.org/00qzypv28
+  ror_id: 00qzypv28
+  openalex_id: I876193797
+  openalex_works_total: 74814
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1984
+  founded_or_deemed_year: 2001
+  domains:
+  - vit.ac.in
+  rw_aliases:
+  - vellore institute of technology
+  - vit university
+  - vit vellore
+- tier: B
+  group: Private (Deemed 2001–2004)
+  display_name: SRM Institute of Science and Technology
+  ror: https://ror.org/050113w36
+  ror_id: 050113w36
+  openalex_id: I145286018
+  openalex_works_total: 57605
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1985
+  founded_or_deemed_year: 2002
+  domains:
+  - srmist.edu.in
+  rw_aliases:
+  - srm institute
+  - srm university
+- tier: B
+  group: Private (Deemed 2001–2004)
+  display_name: Amrita Vishwa Vidyapeetham
+  ror: https://ror.org/03am10p12
+  ror_id: 03am10p12
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2003
+  founded_or_deemed_year: 2003
+  domains:
+  - amrita.edu
+  rw_aliases:
+  - amrita vishwa vidyapeetham
+  - amrita university
+- tier: B
+  group: Private (Deemed 2001–2004)
+  display_name: KIIT University
+  ror: https://ror.org/00k8zt527
+  ror_id: 00k8zt527
+  openalex_id: I67357951
+  openalex_works_total: 22340
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2004
+  founded_or_deemed_year: 2004
+  domains:
+  - kiit.ac.in
+  rw_aliases:
+  - kalinga institute of industrial technology
+  - kiit
+- tier: B
+  group: Private (Deemed 2001–2004)
+  display_name: Symbiosis International (Deemed University)
+  ror: https://ror.org/005r2ww51
+  ror_id: 005r2ww51
+  openalex_id: I244572783
+  openalex_works_total: 22703
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2002
+  founded_or_deemed_year: 2002
+  domains:
+  - siu.edu.in
+  rw_aliases:
+  - symbiosis international
+- tier: B
+  group: Private (>=2005)
+  display_name: Amity University
+  ror: https://ror.org/02n9z0v62
+  ror_id: 02n9z0v62
+  openalex_id: I191972202
+  openalex_works_total: 44143
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2005
+  founded_or_deemed_year: 2005
+  domains:
+  - amity.edu
+  - amityonline.com
+  rw_aliases:
+  - amity university
+- tier: B
+  group: Private (>=2005)
+  display_name: Saveetha University
+  ror: https://ror.org/0034me914
+  ror_id: 0034me914
+  openalex_id: I85461943
+  openalex_works_total: 71413
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2008
+  founded_or_deemed_year: 2005
+  domains:
+  - saveetha.com
+  rw_aliases:
+  - saveetha
+- tier: B
+  group: Private (>=2005)
+  display_name: Lovely Professional University
+  ror: https://ror.org/00et6q107
+  ror_id: 00et6q107
+  openalex_id: I110360157
+  openalex_works_total: 39513
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: null
+  founded_or_deemed_year: 2005
+  domains:
+  - lpu.co.in
+  rw_aliases:
+  - lovely professional university
+- tier: B
+  group: Private (>=2005)
+  display_name: Siksha O Anusandhan University
+  ror: https://ror.org/056ep7w45
+  ror_id: 056ep7w45
+  openalex_id: I193073490
+  openalex_works_total: 21776
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  established_ror: 2007
+  founded_or_deemed_year: 2007
+  domains:
+  - soa.ac.in
+  rw_aliases:
+  - siksha
+  - soa university
+- tier: B
+  group: Private (>=2005)
+  display_name: Graphic Era University
+  ror: https://ror.org/03wqgqd89
+  ror_id: 03wqgqd89
+  openalex_id: I60054993
+  openalex_works_total: 21967
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  established_ror: 1993
+  founded_or_deemed_year: 2008
+  domains:
+  - geu.ac.in
+  rw_aliases:
+  - graphic era
+- tier: B
+  group: Private (>=2005)
+  display_name: Chitkara University
+  ror: https://ror.org/057d6z539
+  ror_id: 057d6z539
+  openalex_id: I74319210
+  openalex_works_total: 28104
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2008
+  founded_or_deemed_year: 2010
+  domains:
+  - chitkara.edu.in
+  rw_aliases:
+  - chitkara university
+- tier: B
+  group: Private (>=2005)
+  display_name: Shiv Nadar University
+  ror: https://ror.org/05aqahr97
+  ror_id: 05aqahr97
+  openalex_id: I26604189
+  openalex_works_total: 5991
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2011
+  founded_or_deemed_year: 2011
+  domains:
+  - snu.edu.in
+  rw_aliases:
+  - shiv nadar
+- tier: B
+  group: Private (>=2005)
+  display_name: Chandigarh University
+  ror: https://ror.org/05t4pvx35
+  ror_id: 05t4pvx35
+  openalex_id: I101407740
+  openalex_works_total: 34128
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 2012
+  founded_or_deemed_year: 2012
+  domains:
+  - cumail.in
+  rw_aliases:
+  - chandigarh university
+- tier: B
+  group: Private (>=2005)
+  display_name: Ashoka University
+  ror: https://ror.org/02j1xr113
+  ror_id: 02j1xr113
+  openalex_id: I347237974
+  openalex_works_total: 2825
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  established_ror: 2014
+  founded_or_deemed_year: 2014
+  domains: []
+  rw_aliases:
+  - ashoka university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Anna University, Chennai
+  ror: https://ror.org/01qhf1r47
+  ror_id: 01qhf1r47
+  openalex_id: I33585257
+  openalex_works_total: 42347
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1978
+  founded_or_deemed_year: 1978
+  domains:
+  - annauniv.edu
+  rw_aliases:
+  - anna university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Savitribai Phule Pune University
+  ror: https://ror.org/044g6d731
+  ror_id: 044g6d731
+  openalex_id: I878213199
+  openalex_works_total: 34713
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1948
+  founded_or_deemed_year: 1949
+  domains:
+  - unipune.ac.in
+  rw_aliases:
+  - savitribai phule pune
+  - university of pune
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: University of Calcutta
+  ror: https://ror.org/01e7v7w47
+  ror_id: 01e7v7w47
+  openalex_id: I106542073
+  openalex_works_total: 37663
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1857
+  founded_or_deemed_year: 1857
+  domains:
+  - caluniv.ac.in
+  rw_aliases:
+  - university of calcutta
+  - calcutta university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Panjab University
+  ror: https://ror.org/04p2sbk06
+  ror_id: 04p2sbk06
+  openalex_id: I51452335
+  openalex_works_total: 34646
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1882
+  founded_or_deemed_year: 1882
+  domains:
+  - pu.ac.in
+  rw_aliases:
+  - panjab university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Aligarh Muslim University
+  ror: https://ror.org/03kw9gc02
+  ror_id: 03kw9gc02
+  openalex_id: I171210897
+  openalex_works_total: 41192
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1875
+  founded_or_deemed_year: 1875
+  domains:
+  - amu.ac.in
+  - myamu.ac.in
+  rw_aliases:
+  - aligarh muslim university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Osmania University
+  ror: https://ror.org/030sjb889
+  ror_id: 030sjb889
+  openalex_id: I8975392
+  openalex_works_total: 19796
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1918
+  founded_or_deemed_year: 1918
+  domains:
+  - osmania.ac.in
+  rw_aliases:
+  - osmania university
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: University of Madras
+  ror: https://ror.org/04jmt9361
+  ror_id: 04jmt9361
+  openalex_id: I215927
+  openalex_works_total: 20266
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1857
+  founded_or_deemed_year: 1857
+  domains:
+  - unom.ac.in
+  rw_aliases:
+  - university of madras
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: National Institute of Technology Tiruchirappalli
+  ror: https://ror.org/047x65e68
+  ror_id: 047x65e68
+  openalex_id: I122964287
+  openalex_works_total: 18415
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  established_ror: 1964
+  founded_or_deemed_year: 1964
+  domains:
+  - nitt.edu
+  rw_aliases:
+  - nit tiruchirappalli
+  - national institute of technology tiruchirappalli
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: National Institute of Technology Rourkela
+  ror: https://ror.org/011gmn932
+  ror_id: 011gmn932
+  openalex_id: I16292982
+  openalex_works_total: 23328
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1961
+  founded_or_deemed_year: 1961
+  domains:
+  - nitrkl.ac.in
+  rw_aliases:
+  - nit rourkela
+  - national institute of technology rourkela
+- tier: C1
+  group: Matched Indian Public/NIT
+  display_name: Cochin University of Science and Technology
+  ror: https://ror.org/00a4kqq17
+  ror_id: 00a4kqq17
+  openalex_id: I20497027
+  openalex_works_total: 17199
+  openalex_works_2015_2025: null
+  country_code: IN
+  types:
+  - education
+  - funder
+  established_ror: 1971
+  founded_or_deemed_year: 1971
+  domains:
+  - cusat.ac.in
+  rw_aliases:
+  - cochin university
+- tier: C2
+  group: International Reference
+  display_name: National University of Singapore
+  ror: https://ror.org/01tgyzw49
+  ror_id: 01tgyzw49
+  openalex_id: I165932596
+  openalex_works_total: 276213
+  openalex_works_2015_2025: null
+  country_code: SG
+  types:
+  - education
+  - funder
+  established_ror: 1905
+  founded_or_deemed_year: 1905
+  domains:
+  - nus.edu.sg
+  rw_aliases: []
+- tier: C2
+  group: International Reference
+  display_name: Universidade de São Paulo
+  ror: https://ror.org/036rp1748
+  ror_id: 036rp1748
+  openalex_id: I17974374
+  openalex_works_total: 699228
+  openalex_works_2015_2025: null
+  country_code: BR
+  types:
+  - education
+  - funder
+  established_ror: 1934
+  founded_or_deemed_year: 1934
+  domains:
+  - usp.br
+  rw_aliases: []
+- tier: C2
+  group: International Reference
+  display_name: University of Toronto
+  ror: https://ror.org/03dbr7087
+  ror_id: 03dbr7087
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: CA
+  types:
+  - education
+  - funder
+  established_ror: 1827
+  founded_or_deemed_year: 1827
+  domains:
+  - utoronto.ca
+  rw_aliases: []
+- tier: C2
+  group: International Reference
+  display_name: Delft University of Technology
+  ror: https://ror.org/02e2c7k09
+  ror_id: 02e2c7k09
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: NL
+  types:
+  - education
+  - funder
+  established_ror: 1842
+  founded_or_deemed_year: 1842
+  domains:
+  - tudelft.nl
+  rw_aliases: []
+- tier: C2
+  group: International Reference
+  display_name: University of Manchester
+  ror: https://ror.org/027m9bs27
+  ror_id: 027m9bs27
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: GB
+  types:
+  - education
+  - funder
+  established_ror: 1824
+  founded_or_deemed_year: 1824
+  domains:
+  - manchester.ac.uk
+  rw_aliases: []
+- tier: C2
+  group: International Reference
+  display_name: Seoul National University
+  ror: https://ror.org/04h9pn542
+  ror_id: 04h9pn542
+  openalex_id: pending_openalex_key
+  openalex_works_total: null
+  openalex_works_2015_2025: null
+  country_code: KR
+  types:
+  - education
+  - funder
+  established_ror: 1946
+  founded_or_deemed_year: 1946
+  domains:
+  - snu.ac.kr
+  rw_aliases: []

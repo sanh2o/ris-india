@@ -1,0 +1,127 @@
+"""The project's own screen: detectors, the checks on AI answers, and a paper's way through the states."""
+from __future__ import annotations
+
+import datetime as dt
+import gzip
+import json
+import sqlite3
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+MAIN = Path(__file__).resolve().parents[1]
+for p in (str(MAIN / "src"), str(MAIN)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from detectors import count_percent, ratio_interval, retracted_reference, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
+from pipeline import ai_checks, paper_text, screen  # noqa: E402
+from pipeline.validate_detectors import doc  # noqa: E402
+
+
+def flags(detector, text="", **kw):
+    return [f.claim for f in detector.run(doc(text, **kw))[0]]
+
+
+class TestDetectors(unittest.TestCase):
+    def test_statistics(self):
+        self.assertTrue(flags(stats_recompute, "The groups differed (t(28) = 1.20, p = 0.01)."))
+        for fine in ("t(28) = 2.10, p = 0.045", "t(28) = 1.80, p = 0.041", "F(2, 57) = 4.10, p < 0.05", "t(28) = 1.2, p = 0.01 × 10", "F(1, 20) = 0.5, p = 0.49"):
+            self.assertFalse(flags(stats_recompute, f"The groups differed ({fine})."), fine)  # the second is one-tailed
+
+    def test_counts(self):
+        self.assertTrue(flags(count_percent, "Fever was seen in 26/28 cases (82%)."))
+        self.assertFalse(flags(count_percent, "It raised Cmax (38.67%) and T1/2 (37.84%)."))  # a half-life
+        self.assertFalse(flags(count_percent, "Fever was seen in 26/28 cases (92.8%)."))  # cut off, not rounded
+        head = ["Item", "Group (n = 40), n (%)"]
+        bad = [head] + [[f"row {i}", c] for i, c in enumerate(("17 (51.3)", "19 (57.9)", "10 (25.0)", "20 (50.0)", "30 (75.0)", "12 (30.0)"))]
+        self.assertTrue(flags(count_percent, table=bad))
+        of_all = [head] + [[f"row {i}", c] for i, c in enumerate(("17 (2.7)", "19 (3.1)", "10 (25.0)", "20 (50.0)", "30 (75.0)", "12 (30.0)"))]
+        self.assertTrue(flags(count_percent, table=of_all))
+        self.assertFalse(flags(count_percent, "We enrolled 3,390 respondents.", table=of_all))  # percentages of everyone, not of the column
+        self.assertFalse(flags(count_percent, table=[head[:1] + ["Group (n = 40), mean (SD)"]] + bad[1:]))
+
+    def test_ratios(self):
+        self.assertTrue(flags(ratio_interval, "Women had higher odds (AOR: 1.6; 95% CI 1.1–1.3)."))
+        self.assertTrue(flags(ratio_interval, "Smoking was linked to it (OR 1.50, 95% CI 0.60-3.75, p = 0.001)."))
+        self.assertFalse(flags(ratio_interval, "Women had higher odds (OR 1.60, 95% CI 1.10-2.33, p = 0.014)."))
+
+    def test_references_and_phrases(self):
+        ref = {"t": "p", "k": "b1", "ref": "10.1/x", "html": "3. A study. doi:10.1/x"}
+        paper = SimpleNamespace(blocks=[ref], published=dt.date(2022, 1, 1))
+        self.assertTrue(retracted_reference.run(paper, {"10.1/x": dt.date(2019, 1, 1)})[0])
+        self.assertFalse(retracted_reference.run(paper, {"10.1/x": dt.date(2021, 6, 1)})[0])  # could have been in press
+        ref["html"] = "3. RETRACTED: A study."
+        self.assertFalse(retracted_reference.run(paper, {"10.1/x": dt.date(2019, 1, 1)})[0])
+        self.assertEqual(len(flags(tortured_phrases, "We used profound learning and an irregular woodland.")), 2)
+        self.assertFalse(flags(tortured_phrases, "We used profound learning."))
+
+    def test_shared_text(self):
+        words = " ".join(f"w{i * 7919 % 10007}" for i in range(900))
+        a, b = doc(words), doc("Something new. " + words)
+        a.pmcid, a.doi, b.pmcid, b.doi = "PMC1", "10.1/a", "PMC2", "10.1/b"
+        conn = sqlite3.connect(":memory:")
+        self.assertFalse(text_overlap.run(a, conn, lambda i: a)[0])
+        found = text_overlap.run(b, conn, lambda i: a)[0]
+        self.assertEqual(found[0].evidence["shared_words"], 900)
+
+
+class TestAIChecks(unittest.TestCase):
+    ABSTRACT = "The response rate was 41.2% in the treated group overall."
+
+    def mismatch(self, **change):
+        paper = doc("The response rate was 47.9% in the treated group.")
+        m = {"quantity": "response rate", "abstract_quote": self.ABSTRACT[:-1], "abstract_number": "41.2", "body_id": "b1", "body_quote": "The response rate was 47.9%", "body_number": "47.9", **change}
+        return ai_checks.accept_mismatch({"mismatches": [m]}, self.ABSTRACT, {"b1": "The response rate was 47.9% in the treated group."}, paper)
+
+    def test_mismatch_needs_verbatim_quotes_and_different_numbers(self):
+        self.assertEqual(len(self.mismatch()), 1)
+        self.assertFalse(self.mismatch(body_quote="The rate of response was 47.9%"))
+        self.assertFalse(self.mismatch(abstract_number="47.9"))
+        self.assertFalse(self.mismatch(body_id="b9"))
+        paper = doc("The gap was 0.0739 mm wide.")
+        m = {"quantity": "gap", "abstract_quote": "The gap was 73.9 µm wide", "abstract_number": "73.9", "body_id": "b1", "body_quote": "The gap was 0.0739 mm", "body_number": "0.0739"}
+        self.assertFalse(ai_checks.accept_mismatch({"mismatches": [m]}, "The gap was 73.9 µm wide.", {"b1": "The gap was 0.0739 mm wide."}, paper))
+
+    def test_second_look_needs_the_explanation_in_the_paper(self):
+        paper = doc("The groups differed (t(28) = 1.20, p = 0.01). Reported values are for a subgroup of twelve.")
+        f = stats_recompute.run(paper)[0]
+        for quote, verdict in (("are for a subgroup of twelve", "explained"), ("these words are not there", "unclear")):
+            budget = SimpleNamespace(ask=lambda *a, **k: {"checks": [{"flag": 1, "verdict": "explained", "quote": quote, "reason": "Subgroup."}]})
+            self.assertEqual(ai_checks.second_look(paper, f, budget)[0]["verdict"], verdict)
+
+
+ARTICLE = """<article article-type="research-article"><front><journal-meta><journal-title-group><journal-title>J Clinic</journal-title></journal-title-group></journal-meta>
+<article-meta><article-id pub-id-type="doi">10.1/q</article-id><title-group><article-title>T</article-title></title-group>
+<contrib-group><contrib><name><surname>Nameless</surname></name></contrib></contrib-group><aff><institution>Some University</institution>, Pune, India</aff>
+<pub-date pub-type="epub"><year>2020</year></pub-date><abstract><p>A.</p></abstract></article-meta></front>
+<body><sec><title>Results</title><p>{}</p></sec></body></article>"""
+
+
+class TestRunner(unittest.TestCase):
+    def test_states_rows_and_redo(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(paper_text, "CACHE_DIR", Path(d)):
+            td = Path(d)
+            for pid, text in (("PMC1", "It differed (t(28) = 1.20, p = 0.01)."), ("PMC2", "All was well.")):
+                (td / f"{pid}.xml.gz").write_bytes(gzip.compress(ARTICLE.format(text).encode()))
+            (td / "PMC3.xml.gz").write_bytes(gzip.compress(ARTICLE.format("x").replace("research-article", "retraction").encode()))
+            go = lambda n=9: screen.run(n, 0, td / "r.db", td / "f.db", ["PMC1", "PMC2", "PMC3"], quiet=True)
+            self.assertEqual(dict(go()), {"flagged": 1, "no_signal": 1, "not_screened": 1})
+            c = sqlite3.connect(td / "r.db")
+            self.assertEqual(dict(c.execute("SELECT paper_id, state FROM papers")), {"PMC1": "CANDIDATE", "PMC2": "NO_SIGNAL", "PMC3": "NOT_SCREENED:unsupported_field"})
+            self.assertEqual(c.execute("SELECT institution_name, field_profile, tier FROM papers WHERE paper_id='PMC1'").fetchone(), ("Some University", "clinical_pharmacy", "Development"))
+            ctx = json.loads(c.execute("SELECT source_context_json FROM findings").fetchone()[0])
+            self.assertEqual((ctx["section_type"], ctx["second_look"]), ("Results", None))
+            self.assertNotIn("Nameless", "".join(c.iterdump()))  # S1
+            self.assertEqual(sum(go().values()), 0)  # nothing new to do
+            with patch.dict(screen.VERSIONS, {"stats_recompute": "9"}):
+                c.execute("UPDATE papers SET state='HUMAN_REVIEWED' WHERE paper_id='PMC1'")
+                c.commit()
+                self.assertEqual(dict(go()), {"no_signal": 1})  # a paper a person has reviewed is left alone
+
+
+if __name__ == "__main__":
+    unittest.main()

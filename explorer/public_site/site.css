@@ -1,0 +1,27 @@
+body { display: block; height: auto; overflow: auto; font-size: 16px; line-height: 1.55; }
+#top nav { margin-left: auto; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+.wrap h2 { margin: 36px 0 8px; font: 600 25px/1.25 var(--serif); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.box { padding: 20px 22px; border-radius: 10px; }
+.box h2 { margin: 0; }
+.box .lead { margin: 4px 0 10px; font-size: 20px; }
+.box.ours { background: var(--teal); color: #fff; }
+.box.theirs { background: #FAF8F3; border: 2px solid var(--theirs); }
+.box.theirs h2 { color: var(--theirs); }
+.box p:last-child { margin: 0; }
+.box table { width: 100%; margin: 0 0 12px; border-collapse: collapse; }
+.box th, .box td { position: static; padding: 5px 0; background: none; border: 0; border-bottom: 1px solid rgb(128 128 128 / .4); text-align: left; font-size: 15px; }
+.box th:last-child, .box td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+thead { position: static; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
+.filters label { font-size: 14px; color: var(--ink2); }
+.filters select { display: block; width: 100%; height: 38px; margin-top: 2px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: #FAF8F3; color: var(--ink); font-size: 16px; }
+#count { margin: 8px 0; font-weight: 600; }
+.scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line2); border-radius: 8px; }
+#table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 15px; }
+#table th button { width: 100%; padding: 10px 12px; border: 0; background: none; font-weight: 600; text-align: left; white-space: nowrap; }
+#table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+#table td[class*=d-] { font-weight: 600; white-space: nowrap; }
+#more { margin: 14px 0; min-height: 42px; padding: 0 18px; border: 1px solid var(--teal); border-radius: 6px; background: none; color: var(--teal); }
+@media (max-width: 800px) { .two { grid-template-columns: 1fr; } #top nav { margin-left: 0; } }

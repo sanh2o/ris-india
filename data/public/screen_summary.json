@@ -1,0 +1,53 @@
+{
+  "updated_utc": "2026-12-14T20:25:10Z",
+  "frame": 242564,
+  "collected": 1831,
+  "screened": 1589,
+  "flagged": 32,
+  "standing": 27,
+  "nothing_flagged": 1557,
+  "not_checked": 242,
+  "second_look": {
+    "holds": 31,
+    "misread": 6,
+    "explained": 3
+  },
+  "checks": [
+    {
+      "name": "stats_recompute",
+      "flagged": 0,
+      "checked": 1589
+    },
+    {
+      "name": "count_percent",
+      "flagged": 4,
+      "checked": 1589
+    },
+    {
+      "name": "ratio_interval",
+      "flagged": 3,
+      "checked": 1589
+    },
+    {
+      "name": "retracted_reference",
+      "flagged": 12,
+      "checked": 1589
+    },
+    {
+      "name": "tortured_phrases",
+      "flagged": 0,
+      "checked": 1589
+    },
+    {
+      "name": "text_overlap",
+      "flagged": 0,
+      "checked": 1589
+    },
+    {
+      "name": "number_mismatch",
+      "flagged": 13,
+      "checked": 1589
+    }
+  ],
+  "person_reviewed": 0
+}

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIS-India methodology</title>
+  <link rel="stylesheet" href="explorer.css">
+  <style>
+    body { display: block; height: auto; overflow: auto; font-size: 16px; line-height: 1.6; }
+    html { scroll-padding-top: 16px; }
+    #top nav { margin-left: auto; }
+    .page { display: grid; grid-template-columns: 210px minmax(0, 780px); gap: 48px; max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+    .toc { position: sticky; top: 24px; align-self: start; display: grid; gap: 2px; font-size: 15px; }
+    .toc a { padding: 5px 10px; border-radius: 4px; color: var(--ink2); text-decoration: none; }
+    .toc a:hover { background: var(--card); color: var(--ink); }
+    h2 { margin: 44px 0 10px; font: 600 25px/1.25 var(--serif); }
+    section:first-child h2 { margin-top: 0; }
+    h3 { margin: 26px 0 6px; font: 600 18px/1.3 var(--serif); }
+    p, ul, ol { margin: 0 0 14px; }
+    li { margin-bottom: 6px; }
+    .scroll { overflow-x: auto; margin: 0 0 18px; }
+    .scroll table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 15px; line-height: 1.45; }
+    .scroll th { position: static; padding: 8px 12px; background: #DDD8CC; border: 0; }
+    .scroll td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .scroll .num { text-align: right; font-variant-numeric: tabular-nums; }
+    td[class*=d-] { font-weight: 600; white-space: nowrap; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 18px; }
+    .box { padding: 16px 18px; border-radius: 8px; }
+    .box h3 { margin: 0 0 6px; }
+    .box p:last-child { margin: 0; }
+    .box.theirs { background: #FAF8F3; border: 2px solid var(--theirs); }
+    .box.theirs h3 { color: var(--theirs); }
+    .box.ours { background: var(--teal); border: 2px solid var(--teal); color: #fff; }
+    .note { padding: 14px 16px; background: var(--ochre-soft); border-radius: 8px; }
+    thead { position: static; }
+    @media (max-width: 800px) { .two { grid-template-columns: 1fr; } .page { display: block; padding-top: 16px; } .toc { position: static; display: flex; overflow-x: auto; margin-bottom: 20px; } .toc a { flex: none; } #top nav { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><h1>Research Integrity Screen <span>India</span></h1><p>How the table is made, and what it can and cannot tell you.</p></div>
+    <nav aria-label="Sections">
+      <a href="./">Results</a><a href="method.html" aria-current="page">Methodology</a><a href="https://github.com/sanh2o/ris-india">Code</a>
+    </nav>
+  </header>
+  <div class="page">
+    <nav class="toc" aria-label="On this page">
+      <a href="#what">Who found what</a><a href="#ours">How our checks work</a><a href="#sources">Published notices</a><a href="#issues">Issue types</a><a href="#places">Finding the place</a><a href="#degree">Degree and colour</a><a href="#framework">Screening framework</a><a href="#safeguards">Safeguards</a><a href="#limits">Limits</a>
+    </nav>
+    <main>
+      <section id="what"><h2>Who found what</h2>
+        <p>The project keeps two kinds of result apart everywhere, by label and by colour.</p>
+        <div class="two">
+          <div class="box theirs"><h3>Found by others</h3><p>A journal has already published a retraction, expression of concern, correction or reinstatement, and Retraction Watch has recorded it. RIS-India only reads and organises these.</p><p><b data-v="notices"></b> papers</p></div>
+          <div class="box ours"><h3>Found by our checks</h3><p>RIS-India software read the paper and flagged something that does not add up. No person has confirmed it, and it may be wrong.</p><p><b data-v="flagged"></b> papers flagged, out of <b data-v="screened"></b> checked. <b data-v="standing"></b> still stand after the second look.</p></div>
+        </div>
+        <p class="note">Nothing here is a rate for a journal, a field or an institution. Notices are whatever journals chose to publish. Our checks so far cover a random development sample used to build the method.</p>
+        
+      </section>
+      <section id="ours"><h2>How our checks work</h2>
+        <ol>
+          <li><b>Collect.</b> PubMed Central lists <b data-v="frame"></b> open-access papers from 2015 to 2025 with an affiliation in India. They are put in a random order fixed by a published seed, and taken in batches from the top. <b data-v="collected"></b> have been collected.</li>
+          <li><b>Parse and clean.</b> The structured text is split into sections, paragraphs, tables, figures and references. Symbols and number formats are made uniform. Authors' names are never read. Notices, editorials and papers without open text are set aside: <b data-v="not_checked"></b> so far.</li>
+          <li><b>Check.</b> Six local programs and one AI check, listed below, look for things that do not add up.</li>
+          <li><b>Second look.</b> A low-cost AI model (DeepSeek, through OpenRouter) reads each flag in context and looks for an ordinary reason. It must quote that reason word for word from the paper, or its answer is thrown out. It can lower a flag's standing but cannot remove it.</li>
+          <li><b>Review by a person.</b> Only a person can dismiss or confirm a flag. <b data-v="person_reviewed"></b> have been reviewed so far.</li>
+        </ol>
+        <h3>The checks, and how well each one works</h3>
+        <p>Each check was tested on errors planted on purpose, and on correct results that should not be flagged.</p>
+        <div class="scroll"><table><thead><tr><th>Check</th><th>What it looks for</th><th>Planted errors caught</th><th>Correct results flagged</th><th class="num">Papers checked</th><th class="num">Flagged</th></tr></thead><tbody id="t-checks"></tbody></table></div>
+        <h3>What the second look said</h3>
+        <div class="scroll"><table><thead><tr><th>Verdict</th><th>Meaning</th><th class="num">Flags</th></tr></thead><tbody id="t-looks"></tbody></table></div>
+        <p>Images are not checked yet. Journals cite duplicated or altered images in <b data-v="image_notices"></b> of the notices here, and our checks would miss every one of them.</p>
+      </section>
+      <section id="sources"><h2>Published notices: sources and coverage</h2>
+        <div class="scroll"><table><thead><tr><th>Step</th><th>Source</th><th class="num">Papers</th></tr></thead><tbody>
+          <tr><td>Papers with a notice and an affiliation in India</td><td>Crossref Retraction Watch dataset</td><td class="num" data-v="notices"></td></tr>
+          <tr><td>Wording of the notice is openly available</td><td>PubMed Central, PubMed, Crossref</td><td class="num" data-v="with_notice_text"></td></tr>
+          <tr><td>Full text of the paper is openly available</td><td>PubMed Central</td><td class="num" data-v="with_full_text"></td></tr>
+          <tr><td>At least one exact place found in that text</td><td>Worked out here</td><td class="num" data-v="papers_located"></td></tr>
+        </tbody></table></div>
+        <p>Only open text is used. Paywalls, logins and robots rules are never bypassed, so for most papers the row links to the publisher instead. Index built <span data-v="built_utc"></span>.</p>
+      </section>
+      <section id="issues"><h2>Issue types</h2>
+        <p>Retraction Watch tags each notice with one or more of about 100 reasons. Fixed rules group those into neutral types that describe the paper, not anyone's motive. A paper can have several. Tags about process, such as who investigated, do not count as issues. The original tags are listed when you open a row.</p>
+        <div class="scroll"><table><thead><tr><th>Issue type</th><th>Group used for the degree</th><th class="num">Papers</th></tr></thead><tbody id="t-issues"></tbody></table></div>
+      </section>
+      <section id="places"><h2>Finding the place</h2>
+        <ol>
+          <li><b>Local rules read the notice.</b> They pick out every figure, table and section it names, including lists, ranges and panels such as “Figs 3, 5–7” or “Fig 1C and 1D”. Figures that belong to another paper, and figures the notice clears, are left out.</li>
+          <li><b>The place is looked up in the paper.</b> The name is matched to the label in the paper's structured text, which gives its section. <b data-v="places_named"></b> places were found this way.</li>
+          <li><b>A low-cost AI model handles what is left.</b> Some notices describe content without naming it, such as “the XRD patterns”. DeepSeek, through OpenRouter, picks from the paper's own headings and captions. An answer is kept only if its quote appears word for word in the notice and the place exists in the paper. <b data-v="places_ai"></b> places came from this step, and each is marked as an AI match when you open it.</li>
+        </ol>
+        <p>A further <b data-v="places_unresolved"></b> places are named in notices but cannot be opened, because the paper's text is closed, the figure is in a supplementary file, or no label matches. If a notice names nothing, the row says “Not specified”. Nothing is guessed.</p>
+      </section>
+      <section id="degree"><h2>Degree and colour</h2>
+        <p>The colour shows how much a notice reports about a paper. It is a sum of three parts, from 0 to 6 points. Open any row to see its own sum.</p>
+        <div class="scroll"><table><thead><tr><th>Part</th><th>0 points</th><th>1 point</th><th>2 points</th></tr></thead><tbody>
+          <tr><td>Outcome</td><td>Correction or reinstatement</td><td>Expression of concern</td><td>Retraction</td></tr>
+          <tr><td>Kind of issue</td><td>Publisher error, or none stated</td><td>Process or authorship only</td><td>Content of the paper</td></tr>
+          <tr><td>Extent</td><td>One issue type and at most one place named</td><td>2 or 3 issue types, or 2 or 3 places</td><td>4 or more issue types, or 4 or more places</td></tr>
+        </tbody></table></div>
+        <div class="scroll"><table><thead><tr><th>Degree</th><th>Points</th><th class="num">Papers</th></tr></thead><tbody id="t-degrees"></tbody></table></div>
+        <p>For our own checks, the outcome part uses the review stage: 0 until a person has reviewed the flag, 1 after that, 2 after outside review. So an unreviewed flag can never reach “Very high”. Flags the second look explained do not count. Papers with nothing flagged show “None”.</p>
+        <p class="note">This scale is a reading aid set by this project, not a published or validated measure. A detailed notice scores higher than a brief one about the same problem. It rates what was reported about a paper and says nothing about intent or about any person.</p>
+      </section>
+      <section id="framework"><h2>Screening framework</h2>
+        <p>The main study will follow a plan fixed in advance. The plan is still a draft, and no counts on this page come from it. The papers checked so far are a separate development sample, kept on record so they can be left out of the main study.</p>
+        <h3>Who is sampled</h3>
+        <ul>
+          <li><b>Tier A:</b> leading public institutions.</li>
+          <li><b>Tier B:</b> newer, fast-growing private universities.</li>
+          <li><b>Tier C1 and C2:</b> matched Indian institutions and a small international reference set, for comparison.</li>
+        </ul>
+        <p>Institutions are chosen by fixed public criteria, never by suspicion or notice counts. “Other” in the Tier column means an institution outside the draft plan.</p>
+        <h3>What detectors look for</h3>
+        <div class="scroll"><table><thead><tr><th>Signal tier</th><th>Examples</th><th>Use</th></tr></thead><tbody>
+          <tr><td>T1, strong</td><td>Duplicated images, reused spectra, impossible statistics, large verbatim overlap</td><td>Can open a finding alone</td></tr>
+          <tr><td>T2, medium</td><td>Garbled phrases, template text, references that do not exist, changed trial outcomes</td><td>Only alongside T1, or after external expert review</td></tr>
+          <tr><td>T3, background</td><td>Citation rings, odd review times, delisted journals</td><td>Totals only</td></tr>
+        </tbody></table></div>
+        <h3>How a finding moves</h3>
+        <p>Queued, fetched, screened, then either no signal or candidate. A candidate is triaged, reviewed by a person, then dismissed or sent to an external reviewer. Only then can it be disclosed privately, with at least 60 days to respond, and only after that made public. Papers with no signal stay in the count, because no signal is also a result.</p>
+        
+      </section>
+      <section id="safeguards"><h2>Safeguards</h2>
+        <p>Automated checks enforce these before anything can be published.</p>
+        <div class="scroll"><table><tbody>
+          <tr><td>S1</td><td>The unit is a paper or figure, never a person. There is no author column, filter or sort.</td></tr>
+          <tr><td>S2</td><td>Describe the evidence, never the intent.</td></tr>
+          <tr><td>S3</td><td>Nothing unconfirmed is public.</td></tr>
+          <tr><td>S4</td><td>A person signs off every private disclosure and publication.</td></tr>
+          <tr><td>S5</td><td>Software never contacts anyone or posts anywhere.</td></tr>
+          <tr><td>S6</td><td>No institution rate below 200 screened papers, and then only with a confidence interval and a comparison group. This table gives no institution counts.</td></tr>
+          <tr><td>S7</td><td>Every public claim links to its detector version, threshold, evidence and source.</td></tr>
+          <tr><td>S8</td><td>Corrections come before anything new.</td></tr>
+          <tr><td>S9</td><td>No named public item until independent legal advice is recorded. This is still pending, so no paper is named in public.</td></tr>
+        </tbody></table></div>
+      </section>
+      <section id="limits"><h2>Limits</h2>
+        <ul>
+          <li>Open-access papers in the life sciences are over-represented among rows with an exact place, because PubMed Central is the text source.</li>
+          <li>Issue types depend on Retraction Watch's tagging, and the field and institution columns come from matching free text. Some will be wrong.</li>
+          <li>Place finding can miss unusual wording, or pick up a figure the notice mentions only in passing. Read the quote before relying on it.</li>
+          <li>The open copy can differ from the publisher's current version.</li>
+          <li>Retraction does not mean misconduct. Honest error, publisher error and authors' own requests all lead to notices.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+  <script src="method.js"></script>
+</body>
+</html>

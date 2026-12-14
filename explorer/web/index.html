@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIS-India issues</title>
+  <link rel="stylesheet" href="explorer.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand">
+      <h1>Research Integrity Screen <span>India</span></h1>
+      <p id="sub">Loading…</p>
+    </div>
+    <label class="search"><span class="sr">Search everything</span><input id="q" type="search" placeholder="Search titles, DOIs, notice wording, figures…" autocomplete="off"></label>
+    <nav aria-label="Sections">
+      <a href="./" aria-current="page">Issues</a>
+      <a href="method">Methodology</a>
+      <a href="status">Pipeline status</a>
+      <a href="/">Front Door</a>
+    </nav>
+  </header>
+
+  <div id="bar">
+    <div id="views" role="group" aria-label="Who found the issue"></div>
+    <strong id="count" aria-live="polite"></strong>
+    <div id="degrees" role="group" aria-label="Filter by degree"></div>
+    <div id="chips"></div>
+    <div class="tools">
+      <button id="cols-btn" type="button" aria-haspopup="true">Columns</button>
+      <a id="csv" href="api/issues?format=csv">Export CSV</a>
+    </div>
+  </div>
+
+  <main id="grid" tabindex="-1" aria-label="Issues table">
+    <table>
+      <colgroup id="cg"></colgroup>
+      <thead><tr id="heads"></tr><tr id="filters"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" hidden></p>
+  </main>
+
+  <div id="pop" role="dialog" hidden></div>
+
+  <section id="reader" role="dialog" aria-modal="true" aria-labelledby="r-title" hidden>
+    <header>
+      <button id="r-close" type="button">← Table</button>
+      <h2 id="r-title"></h2>
+      <div class="step"><button id="r-prev" type="button" aria-label="Previous row">↑ Previous</button><button id="r-next" type="button" aria-label="Next row">↓ Next</button></div>
+    </header>
+    <div class="panes">
+      <aside id="r-issue"></aside>
+      <article id="r-text" tabindex="0" aria-label="Paper text"></article>
+    </div>
+  </section>
+  <script src="explorer.js"></script>
+</body>
+</html>
