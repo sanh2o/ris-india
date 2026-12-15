@@ -54,6 +54,7 @@ AI_CALLS = 32  # OpenRouter requests side by side
 DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
 LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, *((seeded_random,) if find_spec("numpy") else ()))
 AI_PAPER_USD = 0.0003  # measured average for the abstract check, rounded up
+AI_PICK_USD = AI_PAPER_USD * 0.2  # per paper chosen: only about 16% need a call (the rest have no numbers to compare, or all match); the budget still stops at its cap
 VERSIONS = {d.NAME: d.VERSION for d in (*LOCAL, text_overlap, ai_checks)}
 TYPES = {"research-article", "review-article", "systematic-review", "brief-report", "case-report", "rapid-communication", "data-paper", "meta-analysis", "other"}
 OPEN_STATES = ("NO_SIGNAL", "CANDIDATE", "AGENT_TRIAGED")  # states software may redo; anything a person has touched stays put
@@ -239,12 +240,14 @@ class Screen:
         flags = [] if ai_ran else ["number_mismatch not run"]
         if ai_ran:
             checked[ai_checks.NAME] = 1
+        later = self.db.execute("SELECT COUNT(*) FROM findings WHERE paper_id = ? AND finding_id LIKE ?", (pmcid, f"{pmcid}-p2-%")).fetchone()[0]
         state = self._move(pmcid, self._move(pmcid, "QUEUED", "FETCHED"), "SCREENED")
-        state = self._move(pmcid, state, "CANDIDATE" if findings else "NO_SIGNAL")
+        state = self._move(pmcid, state, "CANDIDATE" if findings or later else "NO_SIGNAL")
         if looks is not None:
             state = self._move(pmcid, state, "AGENT_TRIAGED")
 
-        self.db.execute("DELETE FROM findings WHERE paper_id = ?", (pmcid,))
+        # Findings from pass 2 (figures and data files, ids "<paper>-p2-...") belong to that pass and stay.
+        self.db.execute("DELETE FROM findings WHERE paper_id = ? AND finding_id NOT LIKE ?", (pmcid, f"{pmcid}-p2-%"))
         run = [n for n in VERSIONS if n in checked]
         upsert_paper(self.db, **got["base"], state=state, detectors_run=run, highest_signal_tier=min((f.tier for f in findings), default=""), findings_count=len(findings),
                      max_score_ratio=max((f.score / f.threshold for f in findings if f.threshold), default=0.0), oa_source=site_name(pmcid), screened_at=utc_now_iso(),
@@ -271,7 +274,7 @@ class Screen:
                 self.ai_ids.add(r["paper_id"])
             else:
                 waiting[r["paper_id"]] = score.get(r["paper_id"], 50) + (100 if r["n"] else 0)
-        picked = sorted(waiting, key=lambda p: -waiting[p])[:int(usd / AI_PAPER_USD)]
+        picked = sorted(waiting, key=lambda p: -waiting[p])[:int(usd / AI_PICK_USD)]
         self.ai_ids.update(picked)
         return sorted(set(picked) - set(new) - set(old))
 

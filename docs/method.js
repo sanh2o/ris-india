@@ -7,6 +7,7 @@
     retracted_reference: ["Retracted references", "A cited paper that had been retracted more than a year before, with no mention of it"],
     tortured_phrases: ["Garbled terms", "Two or more odd synonyms for standard terms, such as “profound learning” for deep learning"],
     seeded_random: ["Random-number match", "A table column that equals a standard random sequence from R, Python, NumPy or MATLAB, in a paper that mentions no simulation"],
+    seeded_random_files: ["Random-number match in data files", "The same match in the paper's supplementary spreadsheets, Word tables, CSV and PDF files (second pass)"],
     text_overlap: ["Shared text", "300 or more words, in long runs, identical to another paper in the corpus"],
     number_mismatch: ["Abstract against results (AI)", "The same quantity given two different values in the abstract and the body"],
   };
@@ -35,7 +36,7 @@
     }).join("");
     document.getElementById("t-looks").innerHTML = LOOKS.map(([k, name, what]) => `<tr><td><b>${name}</b></td><td>${what}</td><td class="num">${num(m.second_look[k] || 0)}</td></tr>`).join("");
     document.getElementById("t-issues").innerHTML = m.issues.map(([k, g, n]) => `<tr><td>${esc(k)}</td><td>${esc(g)}</td><td class="num">${num(n)}</td></tr>`).join("");
-    document.getElementById("t-ladder").innerHTML = m.ladder.map((l) => `<tr><td class="num">${esc(l.level)}</td><td><b>${esc(l.name)}</b></td><td>${esc(l.who)}</td><td>${esc(l.cost)}</td><td class="num">${l.built ? num(l.papers) : "Not built yet"}</td></tr>`).join("");
+    document.getElementById("t-ladder").innerHTML = m.ladder.map((l) => `<tr><td class="num">${esc(l.level)}</td><td class="num">${esc(l.pass || "")}</td><td><b>${esc(l.name)}</b></td><td>${esc(l.who)}</td><td>${esc(l.cost)}</td><td class="num">${l.built ? num(l.papers) : "Not built yet"}</td></tr>`).join("");
     const own = new Map(m.own_degrees);
     document.getElementById("t-severity").innerHTML = m.degrees.map(([name, floor, n], i) => {
       const top = i ? m.degrees[i - 1][1] - 1 : 6;

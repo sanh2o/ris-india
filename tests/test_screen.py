@@ -165,6 +165,22 @@ class TestRandomNumbers(unittest.TestCase):
         self.assertFalse(flags(seeded_random, "We simulated 14 samples.", table=column(seeded_random.r_normal(123, 14))))
 
 
+class TestAbstractCheckSkipsUselessCalls(unittest.TestCase):
+    def test_no_call_when_every_abstract_number_is_in_the_body(self):
+        asked = []
+        budget = SimpleNamespace(ask=lambda *a, **k: asked.append(a) or {"mismatches": []})
+
+        def paper(abstract):
+            p = doc("Mean age was 42.5 years; 61.3% were women and 128 patients finished.")
+            p.blocks.insert(0, {"t": "p", "k": "b0", "html": abstract, "section_type": "Abstract"})
+            return p
+
+        self.assertEqual(ai_checks.number_mismatch(paper("Age 42.5 years, 61.3% women, 128 finished."), budget), [])
+        self.assertEqual(asked, [])
+        ai_checks.number_mismatch(paper("Age 42.5 years, 63.1% women, 128 finished."), budget)  # 63.1 is nowhere else
+        self.assertEqual(len(asked), 1)
+
+
 class TestLadder(unittest.TestCase):
     def test_priority(self):
         w = priority.ladder()["priority"]
@@ -177,7 +193,7 @@ class TestLadder(unittest.TestCase):
             s = screen.Screen(Path(d) / "r.db", Path(d) / "f.db")
             for pid, n in (("PMC1", 0), ("PMC2", 1)):
                 screen.upsert_paper(s.db, paper_id=pid, tier=screen.TIER, state="CANDIDATE" if n else "NO_SIGNAL", findings_count=n, detectors_run=["count_percent"])
-            again = s.choose_for_ai(["PMC3"], [], screen.AI_PAPER_USD * 2.5)
+            again = s.choose_for_ai(["PMC3"], [], screen.AI_PICK_USD * 2.5)
             self.assertEqual((s.ai_ids, again), ({"PMC1", "PMC2"}, ["PMC1", "PMC2"]))
             s.db.close()
             s.prints.close()

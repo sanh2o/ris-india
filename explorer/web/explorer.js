@@ -20,15 +20,17 @@
     { k: "impact", t: "Journal impact", w: 130, num: 1, html: (r) => r.impact == null ? `<div class="none">None</div>` : r.impact.toFixed(1) },
     { k: "field", t: "Field", w: 150, f: "facet", html: (r) => `<div>${esc(r.field)}</div>` },
     { k: "institution", t: "Institution in India", w: 230, f: "text", html: (r) => `<div title="${esc(r.institution)}">${esc(r.institution)}</div>` },
-    { k: "tier", t: "Tier", w: 84, f: "facet", html: (r) => esc(r.tier) },
+    { k: "tier", t: "Tier", w: 116, f: "facet", html: (r) => esc(r.tier) },
     { k: "year", t: "Published", w: 108, f: "year", num: 1, html: (r) => esc(r.year) },
     { k: "status", t: "Status", w: 140, f: "facet", html: (r) => `<div>${esc(r.status)}</div>` },
     { k: "date", t: "Notice date", w: 122, f: "date", num: 1, html: (r) => esc(r.date) },
     { k: "text", t: "Paper text", w: 122, f: "facet", html: (r) => `<div${r.text === "Full text" ? "" : ' class="none"'}>${esc(r.text)}</div>` },
+    { k: "checked", t: "Checked in", w: 140, f: "facet", html: (r) => `<div${r.checked === "Passes 1 and 2" ? "" : ' class="none"'}>${esc(r.checked)}</div>` },
+    { k: "flagged_in", t: "Flagged in", w: 120, f: "facet", html: (r) => `<div${r.flagged_in_text === "No flag" || r.flagged_in_text === "Not our check" ? ' class="none"' : ""}>${esc(r.flagged_in_text)}</div>` },
   ];
   const ANYWHERE = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "References", "Supplement", "Other"];
   const VIEWS = [["ours", "Flagged by us", "ours"], ["analysed", "Analysed by us", "ours"], ["clean", "Nothing flagged by us", "ours"], ["notices", "Show issues found by others", "theirs"]];
-  const KEYS = ["view", "q", "degree", "issue", "where", "title", "journal", "field", "institution", "tier", "year_min", "year_max", "status", "date_min", "date_max", "text", "source"];
+  const KEYS = ["view", "q", "degree", "issue", "where", "title", "journal", "field", "institution", "tier", "year_min", "year_max", "status", "date_min", "date_max", "text", "source", "checked", "flagged_in"];
   const dflt = () => ({ sort: S.f.view === "notices" ? "where" : "degree", order: "desc" });
 
   const S = { f: {}, sort: "", order: "", open: "", loc: 0 };

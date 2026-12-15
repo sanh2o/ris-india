@@ -81,13 +81,13 @@
         <p>Images are not checked yet. Journals cite duplicated or altered images in <b data-v="image_notices"></b> of the notices here, and our checks would miss every one of them.</p>
       </section>
       <section id="ladder"><h2>Which papers get which tests</h2>
-        <p>Cheap tests run on every paper. The more a test costs, the fewer papers get it, starting where an error would matter most.</p>
-        <div class="scroll"><table><thead><tr><th class="num">Level</th><th>Test</th><th>Which papers</th><th>Cost</th><th class="num">Papers so far</th></tr></thead><tbody id="t-ladder"></tbody></table></div>
+        <p>Cheap tests run on every paper. The more a test costs, the fewer papers get it, starting where an error would matter most. The first pass reads the article text and its tables. The second reads figures and supplementary data files, and how they relate to the text, using only this computer. The third runs costly image checks on a larger computer, for flagged and top-priority papers.</p>
+        <div class="scroll"><table><thead><tr><th class="num">Level</th><th class="num">Pass</th><th>Test</th><th>Which papers</th><th>Cost</th><th class="num">Papers so far</th></tr></thead><tbody id="t-ladder"></tbody></table></div>
         <h3>How priority is worked out</h3>
         <p>Each paper gets 0 to 100 points: up to <b data-v="w_journal"></b> for how often its journal is cited, up to <b data-v="w_citations"></b> for how often the paper itself is cited for its field and year, and up to <b data-v="w_subject"></b> for subject, with clinical papers highest. A paper that a cheap test has flagged goes to the front of the line for the next level. Citations and the clinical mark come from NIH iCite.</p>
         <p>Priority decides the order of work. It says nothing about how good a paper is, and it does not change a flag's severity. Papers that have not reached a level have had fewer chances to be flagged, so counts cannot be compared between journals or fields.</p>
         <h3>The random-number match</h3>
-        <p>Languages such as R, Python and MATLAB make “random” numbers from a starting number, the seed. The same seed always gives the same numbers. This test recreates the sequences for about 10,000 common seeds and looks for a printed column that equals one, in the same order, after any scaling. It reads tables only. It cannot read points off a chart yet, does not cover MATLAB's randn, and misses unusual seeds or reordered data.</p>
+        <p>Languages such as R, Python and MATLAB make “random” numbers from a starting number, the seed. The same seed always gives the same numbers. This test recreates the sequences for about 10,000 common seeds and looks for a printed column that equals one, in the same order, after any scaling. In the second pass the same match runs on each paper's supplementary files: Excel sheets, Word tables, CSV and text files, PDF tables and the same inside zip files, where spreadsheets often keep every digit. Old .xls and .doc files and charts are not read yet. It does not cover MATLAB's randn, and misses unusual seeds or reordered data.</p>
       </section>
       <section id="sources"><h2>Published notices: sources and coverage</h2>
         <div class="scroll"><table><thead><tr><th>Step</th><th>Source</th><th class="num">Papers</th></tr></thead><tbody>

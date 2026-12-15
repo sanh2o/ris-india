@@ -1,5 +1,16 @@
 # Which papers get which tests. Cheap tests run on every paper; costly ones go to the highest priority first.
 # Read by src/pipeline/priority.py and screen.py, and shown on the Methodology page.
+#
+# Passes (owner's instruction, 2026-12-15):
+#   Pass 1  the article text and its tables, on this machine, every paper.
+#   Pass 2  figures, supplementary data and how they relate to the text, on this machine only (no paid services):
+#           e.g. the random-number match on points read off charts and on supplementary spreadsheets.
+#   Pass 3  costly image checks, on the cluster, for flagged and top-priority papers.
+# Storage rule for every pass after the first: Google Drive is cold storage, never a live backend. Work comes in
+# 1,000-paper archives (src/pipeline/assets.py): a pass downloads one archive, works on it locally, writes its results
+# here, deletes the copy, then takes the next. No pass reads single files from Drive. Each paper's folder in an archive
+# holds the article XML of the same version as its figures and files, and index.json links each figure, table and file
+# to its caption and the sentences citing it; every pass must keep those links intact (check with `assets.py verify`).
 
 priority:            # points out of 100
   journal: 45        # rank of the journal's citation average among all listed papers
@@ -7,8 +18,10 @@ priority:            # points out of 100
   subject: 25        # full points for clinical papers, part for research on people, few for the rest
 
 levels:
-  - {level: 1, name: Quick checks, cost: "0.04 seconds of computer time", who: Every paper, built: true}
-  - {level: 2, name: Random-number match, cost: "0.02 seconds of computer time", who: Every paper with a table of raw values, built: true}
-  - {level: 3, name: AI reading, cost: "about $0.0003 a paper", who: "Flagged papers first, then highest priority, as far as the monthly AI budget goes", built: true}
-  - {level: 4, name: Figure checks, cost: "image downloads and minutes of computer time", who: "Flagged papers and the top 5% by priority", built: false}
-  - {level: 5, name: Review by a person, cost: "a person's time", who: "Papers still flagged after level 3, highest priority first", built: false}
+  - {level: 1, pass: 1, name: Quick checks, cost: "0.04 seconds of computer time", who: Every paper, built: true}
+  - {level: 2, pass: 1, name: Random-number match in tables, cost: "0.02 seconds of computer time", who: Every paper with a table of raw values, built: true}
+  - {level: 3, pass: 1, name: AI reading, cost: "about $0.0003 a paper", who: "Flagged papers first, then highest priority, as far as the monthly AI budget goes", built: true}
+  - {level: 4, pass: 2, name: "Random-number match in data files", cost: "0.3 seconds of computer time", who: "Every archived paper with supplementary spreadsheets, tables or PDFs", built: true}
+  - {level: 5, pass: 2, name: "Figure checks on this machine", cost: "seconds of computer time; no paid services", who: "Every archived paper with figures", built: false}
+  - {level: 6, pass: 3, name: "Costly image checks on the cluster", cost: "minutes of computing a paper", who: "Flagged papers and the top 5% by priority", built: false}
+  - {level: 7, pass: "", name: Review by a person, cost: "a person's time", who: "Papers still flagged after the checks, highest priority first", built: false}

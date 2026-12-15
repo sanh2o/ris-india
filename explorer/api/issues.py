@@ -75,9 +75,12 @@ def degree(issues: list[str], places: int, outcome: str, outcome_points: int) ->
 FACETS = {
     "degree": ("degree", False), "issue": ("issues", True), "where": ("places", True), "field": ("field", False), "tier": ("tier", False),
     "status": ("status", False), "source": ("source", False), "text": ("text", False),
+    "checked": ("checked", False), "flagged_in": ("flagged_in", True),
 }
+PASS2_DB = Path.home() / "risdata" / "assets" / "pass2.db"  # pass-2 records live beside the archives
+NOT_OURS = "Not our check"
 TEXT_FILTERS = ("title", "journal", "institution")
-SORTS = ("degree", "issue", "where", "title", "journal", "impact", "field", "institution", "tier", "year", "status", "date", "source", "text")
+SORTS = ("degree", "issue", "where", "title", "journal", "impact", "field", "institution", "tier", "year", "status", "date", "source", "text", "checked", "flagged_in")
 
 
 def _rows(db: Path, sql: str, args: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
@@ -100,7 +103,7 @@ class IssueStore:
 
     def _signature(self) -> tuple[Any, ...]:
         sig = []
-        for p in (self.issues_db, self.pipeline_db, Path(f"{self.pipeline_db}-wal")):
+        for p in (self.issues_db, self.pipeline_db, Path(f"{self.pipeline_db}-wal"), PASS2_DB, Path(f"{PASS2_DB}-wal")):
             st = p.stat() if p.is_file() else None
             sig.append((st.st_mtime_ns, st.st_size) if st else None)
         return tuple(sig)
@@ -141,13 +144,15 @@ class IssueStore:
                 "publisher": r["publisher"], "view": "notices", "_pmcid": r["pmcid"], "claim": "", "also_notice": "", "also_ours": "", "year": r["year"], "field": FIELD_NAMES.get(r["field_profile"], "Other"), "tier": r["tier"],
                 "institution": r["institution"], "issues": issues, "issue_text": ", ".join(issues), **self._places(mine),
                 "status": r["notice_type"], "date": r["notice_date"], "text": "Full text" if r["has_text"] else "No open text",
+                "checked": NOT_OURS, "flagged_in": [NOT_OURS], "flagged_in_text": NOT_OURS,
             }, " ".join(json.loads(r["reasons_json"])) + " " + (r["notice_text"] or "")))
         return out
 
     def _screening_rows(self, notices: dict[str, str]) -> list[dict[str, Any]]:
         found: dict[str, list[sqlite3.Row]] = {}
-        for f in _rows(self.pipeline_db, "SELECT paper_id, finding_type, location, source_context_json FROM findings ORDER BY tier, finding_id"):
+        for f in _rows(self.pipeline_db, "SELECT finding_id, paper_id, finding_type, location, source_context_json FROM findings ORDER BY tier, finding_id"):
             found.setdefault(f["paper_id"], []).append(f)
+        pass2 = self._pass2_pids()
         idx = journal_impact.load()
         impact = lambda pid: idx["journals"][idx["papers"][pid]][1] if pid in idx["papers"] else None
         out = []
@@ -160,6 +165,11 @@ class IssueStore:
             labels = [f["location"] for f in fs if f["location"]]
             sections = list(dict.fromkeys(c["section_type"] for c in ctx if c.get("section_type")))
             status = "Flag explained on second look" if fs and not standing and p["state"] == "AGENT_TRIAGED" else STATES.get(p["state"], "Could not be checked")
+            flagged_in = sorted({"Pass 2" if "-p2-" in f["finding_id"] else "Pass 1" for f in fs})
+            if flagged_in == ["Pass 2"] and p["state"] == "CANDIDATE":
+                status = "Flagged, not reviewed by a person"  # pass 2 is local only: no AI second look
+            view = "both" if (notices.get((p["doi"] or "").lower()) or notices.get(p["paper_id"], "")) else "ours" if fs and p["state"] != "DISMISSED" else "clean" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "unread"
+            checked = "Not checked yet" if view == "unread" else "Passes 1 and 2" if p["paper_id"] in pass2 else "Pass 1 only"
             rated = degree(sorted({DETECTOR_ISSUES.get(f["finding_type"], "Not stated") for f in standing}), len(standing), status, REVIEW_POINTS.get(p["state"], 0))
             if not fs or p["state"] == "DISMISSED":
                 rated = {"degree": "None" if p["state"] in ("NO_SIGNAL", "DISMISSED") else "Not rated", "points": -1, "degree_parts": []}
@@ -172,6 +182,7 @@ class IssueStore:
                 "where": ", ".join(labels), "where_section": ", ".join(sections), "place_list": labels, "places": sections or [WHOLE],
                 "located": len(labels), "status": status, "date": (p["screened_at"] or p["updated_at"] or "")[:10],
                 "text": "Full text" if p["oa_source"] else "No open text",
+                "checked": checked, "flagged_in": flagged_in or ["No flag"], "flagged_in_text": ", ".join(flagged_in) or "No flag",
             }, p["paper_id"] + " " + " ".join(c.get("claim", "") for c in ctx)))
         return out
 
@@ -239,7 +250,7 @@ class IssueStore:
         desc = one("order", "desc") != "asc"
         hits.sort(key=lambda r: r["title"].lower())
         hits.sort(key=lambda r: r["date"] or "", reverse=True)
-        col = {"issue": "issue_text", "where": "_where", "degree": "points"}.get(sort, sort)
+        col = {"issue": "issue_text", "where": "_where", "degree": "points", "flagged_in": "flagged_in_text"}.get(sort, sort)
         if sort == "where":
             hits.sort(key=lambda r: r[col], reverse=desc)
         else:
@@ -292,7 +303,8 @@ class IssueStore:
             ran.update(json.loads(p["detectors_run_json"] or "[]"))
         done = sum(r["view"] in ("ours", "clean") for r in mine)
         rules = priority.ladder()
-        reached = {1: done, 2: ran["seeded_random"], 3: ran["number_mismatch"]}
+        ran["seeded_random_files"] = self._pass2_count()
+        reached = {1: done, 2: ran["seeded_random"], 3: ran["number_mismatch"], 4: ran["seeded_random_files"]}
         frame = SRC_DIR.parent / "data" / "interim" / "frame_development.json.gz"
         valid = SRC_DIR.parent / "data" / "public" / "detector_validation.json"
         return {
@@ -304,6 +316,19 @@ class IssueStore:
             "checks": [{"name": k, "flagged": len(checks.get(k, ())), "checked": n} for k, n in ran.most_common()],
             "validation": json.loads(valid.read_text()).get("detectors", {}) if valid.is_file() else {},
         }
+
+    @staticmethod
+    def _pass2_pids() -> set[str]:
+        """Papers checked in pass 2 (their records are kept with the archives, in ~/risdata/assets/pass2.db)."""
+        if not PASS2_DB.is_file():
+            return set()
+        try:
+            return {r["pid"] for r in _rows(PASS2_DB, "SELECT DISTINCT pid FROM pass2 WHERE version != '' AND version NOT LIKE 'failed:%'")}
+        except sqlite3.Error:
+            return set()
+
+    def _pass2_count(self) -> int:
+        return len(self._pass2_pids())
 
     _frames: dict[tuple[str, int], int] = {}
 
