@@ -68,6 +68,11 @@ def head_tags(path: str, title: str, description: str, jsonld: dict | None = Non
             '<meta property="og:type" content="website">', '<meta property="og:site_name" content="Research Integrity Screen India">']
     if jsonld:
         tags.append(f'<script type="application/ld+json">{json.dumps(jsonld, ensure_ascii=False)}</script>')
+    if path == "":  # search-engine ownership tags, one token a line in config/site_verification.txt (public by design)
+        f = MAIN / "config" / "site_verification.txt"
+        for token in (f.read_text(encoding="utf-8").split() if f.is_file() else []):
+            if re.fullmatch(r"[A-Za-z0-9_-]{20,100}", token):
+                tags.append(f'<meta name="google-site-verification" content="{token}">')
     return "\n  ".join(tags)
 
 
@@ -433,6 +438,10 @@ def build() -> dict:
     css.write_text(t.split("\n/* build_site.py */")[0].rstrip() + "\n" + EXTRA_CSS, encoding="utf-8")
     (DOCS / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                       + "".join(f"  <url><loc>{URL}{p}</loc><lastmod>{TODAY}</lastmod></url>\n" for p in paths) + "</urlset>\n", encoding="utf-8")
+    f = MAIN / "config" / "site_verification.txt"  # Google Search Console ownership files, one name a line (public by design)
+    for token in (f.read_text(encoding="utf-8").split() if f.is_file() else []):
+        if re.fullmatch(r"google[0-9a-f]{8,32}\.html", token):
+            (DOCS / token).write_text(f"google-site-verification: {token}", encoding="utf-8")
     (DOCS / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {URL}sitemap.xml\n", encoding="utf-8")
     return {"pages": len(paths), "checked": len(rows), "titles_left_out": sum(1 for r in rows if not r["title"])}
 
