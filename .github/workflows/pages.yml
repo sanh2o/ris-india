@@ -23,16 +23,17 @@ jobs:
     steps:
       # The built site lives on the one-commit `site` branch (scripts/publish.py force-pushes it), so the generated
       # pages never enter the history of main. This workflow runs on main, which may deploy to Pages.
-      - name: Checkout site branch
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: site
-          path: _site
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Stage site
         run: |
-          rm -rf _site/.git
+          if git fetch --depth 1 origin site 2>/dev/null; then
+            mkdir -p _site && git --work-tree=_site checkout FETCH_HEAD -- .
+          else
+            mkdir -p _site && cp -r docs/. _site/   # until the site branch exists
+          fi
           touch _site/.nojekyll
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
