@@ -21,14 +21,18 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # The built site lives on the one-commit `site` branch (scripts/publish.py force-pushes it), so the generated
+      # pages never enter the history of main. This workflow runs on main, which may deploy to Pages.
+      - name: Checkout site branch
         uses: actions/checkout@v4
+        with:
+          ref: site
+          path: _site
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Stage site
         run: |
-          mkdir -p _site
-          cp -r docs/. _site/
+          rm -rf _site/.git
           touch _site/.nojekyll
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

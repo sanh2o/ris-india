@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ratios against their intervals | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Ratios against their intervals: Check odds, risk and hazard ratios against the confidence interval and p-value printed with them.">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/ratio_interval.html">
+  <meta property="og:title" content="Ratios against their intervals | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Ratios against their intervals: Check odds, risk and hazard ratios against the confidence interval and p-value printed with them.">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/ratio_interval.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Ratios against their intervals</h1>
+<p class="dim">Check <code>ratio_interval</code>, version 0.1.1. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/ratio_interval">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development. Not approved for the preregistered sample (Gate G1 needs a person to accept this card and freeze the threshold).<br><b>Signal tier:</b> T1</p>
+<h3>What it does</h3>
+<p>Check odds, risk and hazard ratios against the confidence interval and p-value printed with them.</p>
+<h3>Measured performance</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Flagged</th></tr></thead><tbody><tr><td>Planted: ratio or p that does not fit</td><td>4,248 of 4,661 (91.1%)</td></tr><tr><td>Correct results, should not be flagged</td><td>0 of 5,000 (0.0%)</td></tr><tr><td>Development corpus, papers flagged so far</td><td>10 of 10,381 (0.1%)</td></tr></tbody></table></div>
+<p>At 50,000 papers this rate would flag about 48. How many of those are real errors is unknown until people review a sample.</p>
+<h3>Limits</h3>
+<p>Assumes the interval was worked out on the log scale, as is usual. Exact, profile or bootstrap intervals can differ, which is why a wide margin is required.</p>
+<p>Regenerate with <code>python3 src/pipeline/validate_detectors.py</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-15</p></footer>
+</body>
+</html>

@@ -199,5 +199,44 @@ class TestLadder(unittest.TestCase):
             s.prints.close()
 
 
+class TestSecondReader(unittest.TestCase):
+    """Answers from the second reader (second_reader.py) are used only for the identical prompt, and say who read."""
+
+    def paper(self):
+        p = doc("Mean age was 42.5 years; 61.3% were women and 128 patients finished.")
+        p.blocks.insert(0, {"t": "p", "k": "b0", "html": "Age 42.5 years, 63.1% women, 128 finished.", "section_type": "Abstract"})
+        p.pmcid = "PMC9"
+        return p
+
+    def test_answer_used_only_for_the_same_prompt(self):
+        p = self.paper()
+        abstract, body, text = ai_checks.mismatch_input(p)
+        key = next(k for k, v in body.items() if "61.3" in v)
+        answer = {"mismatches": [{"quantity": "share of women", "abstract_quote": "Age 42.5 years, 63.1% women", "abstract_number": "63.1",
+                                  "body_id": key, "body_quote": "61.3% were women", "body_number": "61.3"}]}
+        user = f"ABSTRACT\n{abstract}\n\nRESULTS AND TABLES\n{text}"
+        asked = []
+        budget = SimpleNamespace(ask=lambda *a, **k: asked.append(a) or {"mismatches": []})
+        with tempfile.TemporaryDirectory() as d, patch.object(ai_checks, "READER_DIR", Path(d)):
+            (Path(d) / "PMC9.json").write_text(json.dumps({"model": "claude-haiku-5-5", "digest": ai_checks.prompt_digest(ai_checks.MISMATCH, user), "answer": answer}))
+            found = ai_checks.number_mismatch(p, budget)
+            self.assertEqual((len(found), found[0].evidence["reader"], asked), (1, "claude-haiku-5-5", []))
+            (Path(d) / "PMC9.json").write_text(json.dumps({"model": "claude-haiku-5-5", "digest": "other text", "answer": answer}))
+            self.assertEqual(ai_checks.number_mismatch(p, budget), [])
+            self.assertEqual(len(asked), 1)  # a stale answer is ignored and the usual reader is asked
+
+    def test_answered_papers_are_taken_at_no_cost(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(priority, "load", lambda: {"PMC1": 90, "PMC2": 10, "PMC3": 50}), \
+                patch.object(ai_checks, "READER_DIR", Path(d)):
+            (Path(d) / "PMC2.json").write_text("{}")
+            s = screen.Screen(Path(d) / "r.db", Path(d) / "f.db")
+            for pid in ("PMC1", "PMC2", "PMC3"):
+                screen.upsert_paper(s.db, paper_id=pid, tier=screen.TIER, state="NO_SIGNAL", findings_count=0, detectors_run=["count_percent"])
+            again = s.choose_for_ai([], [], screen.AI_PICK_USD * 1.5)  # money for one paper
+            self.assertEqual((s.ai_ids, again), ({"PMC1", "PMC2"}, ["PMC1", "PMC2"]))
+            s.db.close()
+            s.prints.close()
+
+
 if __name__ == "__main__":
     unittest.main()

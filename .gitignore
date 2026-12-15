@@ -1,6 +1,8 @@
 data/raw/*
 data/interim/*
 !.gitkeep
+docs/checked/
+docs/data/
 logs/
 evidence/
 approvals/

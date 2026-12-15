@@ -4,6 +4,10 @@
 number_mismatch   reads the abstract against the results and tables for the same quantity given two different values.
 second_look       reads each flag beside its context and looks for an ordinary explanation.
 
+A second reader (src/pipeline/second_reader.py: Claude Haiku through the local `claude` command line, on the owner's Claude
+plan) answers the number_mismatch prompt for papers the OpenRouter budget has not reached. Its answers are used only for
+exactly the same prompt, through the same acceptance rules, and each finding records which model read the paper.
+
 The model never decides alone: an answer is kept only if its quotes are verbatim in the paper and the numbers check
 out locally. A second look can lower a flag's standing but cannot dismiss it; only a person can.
 """
@@ -17,11 +21,31 @@ from typing import Any, Optional
 import requests
 
 from detectors.common import Finding, normalise, plain
-from pipeline.llm_client import LLMBudgetOrPolicyError, call_openrouter
+from pipeline.llm_client import MAIN_DIR, LLMBudgetOrPolicyError, build_request_body, call_openrouter, request_digest
 from pipeline.paper_text import CONDUCT, Paper
 
 NAME, VERSION, TIER = "number_mismatch", "0.2.1", "T2"
 _NUM = re.compile(r"(?<![\d.])\d+(?:,\d{3})*(?:\.\d+)?")
+READER_DIR = MAIN_DIR / "data" / "interim" / "reader_answers"  # one JSON per paper from the second reader
+
+
+def prompt_digest(system: str, user: str) -> str:
+    """The digest of the request DeepSeek would get for this prompt: ties a second-reader answer to the exact text."""
+    return request_digest(build_request_body(messages=[{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens=3000, reasoning=False))
+
+
+def reader_ids() -> set[str]:
+    return {f.stem for f in READER_DIR.glob("*.json")} if READER_DIR.is_dir() else set()
+
+
+def reader_answer(pid: str, system: str, user: str) -> Optional[dict[str, Any]]:
+    """The second reader's answer for this paper, if it read exactly this prompt."""
+    try:
+        d = json.loads((READER_DIR / f"{pid}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    ok = isinstance(d, dict) and d.get("digest") == prompt_digest(system, user) and isinstance(d.get("answer"), dict)
+    return d if ok else None
 
 
 class Budget:
@@ -148,7 +172,14 @@ def number_mismatch(paper: Paper, budget: Budget, reasoning: Optional[bool] = Fa
         # number does: the answer could never be used, so the paper counts as checked without asking. Measured on 2,612
         # papers read so far: 73% of the calls skipped, none of the 137 flagged papers lost.
         return []
-    raw = budget.ask(MISMATCH, f"ABSTRACT\n{abstract}\n\nRESULTS AND TABLES\n{text}", "number_mismatch", reasoning)
+    user = f"ABSTRACT\n{abstract}\n\nRESULTS AND TABLES\n{text}"
+    second = reader_answer(paper.pmcid, MISMATCH, user)
+    if second:
+        found = accept_mismatch(second["answer"], abstract, body, paper)
+        for f in found:
+            f.evidence["reader"] = second["model"]
+        return found
+    raw = budget.ask(MISMATCH, user, "number_mismatch", reasoning)
     return None if raw is None else accept_mismatch(raw, abstract, body, paper)
 
 

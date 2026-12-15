@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Random-number match in tables | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Random-number match in tables: Find printed data columns that are a standard random-number sequence from R, Python, NumPy or MATLAB.">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/seeded_random.html">
+  <meta property="og:title" content="Random-number match in tables | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Random-number match in tables: Find printed data columns that are a standard random-number sequence from R, Python, NumPy or MATLAB.">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/seeded_random.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Random-number match in tables</h1>
+<p class="dim">Check <code>seeded_random</code>, version 0.1.1. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/seeded_random">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development. Not approved for the preregistered sample (Gate G1 needs a person to accept this card and freeze the threshold).<br><b>Signal tier:</b> T1</p>
+<h3>What it does</h3>
+<p>Find printed data columns that are a standard random-number sequence from R, Python, NumPy or MATLAB.</p>
+<p>Simulated data usually starts from a seed such as 1, 42 or 123, and the same seed always gives the same numbers. The<br>check recreates the first 256 numbers for about 10,000 common seeds in each language, then looks for a table column that<br>equals one of those sequences after scaling and shifting (any mean and spread), to the last printed digit. The order must<br>match too. Papers that say they simulate data are left out. Needs numpy; runs locally.</p>
+<h3>Measured performance</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Flagged</th></tr></thead><tbody><tr><td>Planted: column of 10 to 30 values from a common seed</td><td>281 of 300 (93.7%)</td></tr><tr><td>Correct results, should not be flagged</td><td>0 of 300 (0.0%)</td></tr><tr><td>Development corpus, papers flagged so far</td><td>1 of 10,381 (0.0%)</td></tr></tbody></table></div>
+<p>At 50,000 papers this rate would flag about 5. How many of those are real errors is unknown until people review a sample.</p>
+<h3>Limits</h3>
+<p>Tables only: it does not read points off a chart. Covers about 10,000 common seeds in R, Python, NumPy (old and new) and MATLAB rand, not MATLAB randn, Excel or SPSS. Misses reordered or hand-edited values, columns under 8 values, and most columns printed with two digits. A match shows where the numbers came from, not why: the authors may have left out that a table is an example or a simulation.</p>
+<p>Regenerate with <code>python3 src/pipeline/validate_detectors.py</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-15</p></footer>
+</body>
+</html>

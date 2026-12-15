@@ -56,6 +56,7 @@ DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
 LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, *((seeded_random,) if find_spec("numpy") else ()))
 AI_PAPER_USD = 0.0003  # measured average for the abstract check, rounded up
 AI_PICK_USD = AI_PAPER_USD * 0.2  # per paper chosen: only about 16% need a call (the rest have no numbers to compare, or all match); the budget still stops at its cap
+READER_PER_RUN = 8000  # papers with a second-reader answer stored per run (re-checks read the local text)
 VERSIONS = {d.NAME: d.VERSION for d in (*LOCAL, text_overlap, ai_checks)}
 TYPES = {"research-article", "review-article", "systematic-review", "brief-report", "case-report", "rapid-communication", "data-paper", "meta-analysis", "other"}
 OPEN_STATES = ("NO_SIGNAL", "CANDIDATE", "AGENT_TRIAGED")  # states software may redo; anything a person has touched stays put
@@ -276,6 +277,9 @@ class Screen:
             else:
                 waiting[r["paper_id"]] = score.get(r["paper_id"], 50) + (100 if r["n"] else 0)
         picked = sorted(waiting, key=lambda p: -waiting[p])[:int(usd / AI_PICK_USD)]
+        # Papers the second reader (second_reader.py) has answered cost nothing here; at most READER_PER_RUN a run keeps runs short.
+        answered = ai_checks.reader_ids() - set(picked)
+        picked += sorted((p for p in waiting if p in answered), key=lambda p: -waiting[p])[:READER_PER_RUN]
         self.ai_ids.update(picked)
         return sorted(set(picked) - set(new) - set(old))
 
