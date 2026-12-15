@@ -37,6 +37,7 @@ for p in (str(MAIN_DIR / "src"), str(MAIN_DIR)):
 
 from detectors import count_percent, ratio_interval, retracted_reference, seeded_random, stats_recompute, text_overlap, tortured_phrases  # noqa: E402
 from detectors.common import Finding  # noqa: E402
+from pipeline import capacity  # noqa: E402
 from pipeline import ai_checks, arxiv_source, journal_impact, priority  # noqa: E402
 from pipeline.paper_text import CACHE_DIR, Paper, clean, fetch_articles, fetch_bulk, http_get, load_article, node_text, paper_url, site_name  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH, add_finding, connect_rw, init_db, log_event, upsert_batch, upsert_paper, utc_now_iso  # noqa: E402
@@ -334,6 +335,11 @@ def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = P
                     break
                 continue
             step(part, seen)
+        # Everything in the PMC pool has completed. arXiv arrives one paper
+        # every 15+ seconds. Process those small groups in the parent only.
+        if extra and workers:
+            cores.shutdown(wait=True)
+            local = map
         group: list[str] = []
         refused = 0
         for n, (m, page) in enumerate(zip(extra, pages), 1):
@@ -384,7 +390,7 @@ def main() -> int:
                 print("Another run is in progress")
                 return 0
             t = time.time()
-            run(a.papers, a.ai_usd, arxiv=a.arxiv, workers=WORKERS)
+            run(a.papers, a.ai_usd, arxiv=a.arxiv, workers=capacity.workers(WORKERS))
             print(f"{time.time() - t:.0f} s")
     return 0
 

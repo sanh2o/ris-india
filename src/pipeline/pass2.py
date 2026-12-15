@@ -32,6 +32,7 @@ for p in (MAIN_DIR / "src", MAIN_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from pipeline import capacity  # noqa: E402
 from pipeline import assets  # noqa: E402
 from pipeline.paper_text import paper_url  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH, add_finding, connect_rw, utc_now_iso  # noqa: E402
@@ -105,7 +106,7 @@ def check_folders(folders: list[Path], quiet: bool = False) -> dict[str, int]:
     main, rec = connect_rw(DEFAULT_DB_PATH), connect()
     out = {"papers": 0, "hits": 0, "errors": 0, "columns": 0}
     t = time.time()
-    with ProcessPoolExecutor(WORKERS) as pool:
+    with ProcessPoolExecutor(capacity.workers(WORKERS)) as pool:
         for r in pool.map(_one, [str(f) for f in folders], chunksize=4):
             out["hits"] += _store(main, rec, r)
             out["papers"] += 1
