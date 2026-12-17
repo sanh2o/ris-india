@@ -1,6 +1,6 @@
 # Research Integrity Screen (RIS-India)
 
-> **Status:** Development. The method is built and running on a development sample. The preregistered study has not started, and no paper is named in public.
+> **Status:** Development. The method is built and running on a development sample. The preregistered study has not started. Automated flags are listed publicly as places to check; no person has confirmed them.
 >
 > **Site:** https://sanh2o.github.io/ris-india/ · **Method:** https://sanh2o.github.io/ris-india/method.html
 

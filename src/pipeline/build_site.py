@@ -31,7 +31,8 @@ from pathlib import Path
 
 MAIN = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(MAIN / "src"))
-from guards.publish_guard import S1_FORBIDDEN_KEYS, S2_FORBIDDEN_RE  # noqa: E402
+from guards.publish_guard import S2_FORBIDDEN_RE  # noqa: E402
+from pipeline import build_flagged  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH  # noqa: E402
 
 DOCS = MAIN / "docs"
@@ -59,7 +60,7 @@ FLAG_LABELS = {
     "seeded_random": "random-number pattern in tables",
     "seeded_random_files": "random-number pattern in supplementary data",
 }
-NAV = [("", "Results"), ("checked/", "Papers checked"), ("checks/", "Checks"), ("method.html", "Methodology"), ("about.html", "About"), ("read.html", "How to read")]
+NAV = [("", "Results"), ("flagged/", "Flagged papers"), ("checked/", "Papers checked"), ("checks/", "Checks"), ("method.html", "Methodology"), ("about.html", "About"), ("read.html", "How to read")]
 TODAY = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
@@ -200,53 +201,19 @@ def _format_flag_summary(findings: list[tuple[str, str]]) -> str:
     return "Automated flag for review: " + "; ".join(shown) + suffix
 
 
-def _sanitize_public(val):
-    if isinstance(val, str):
-        return S2_FORBIDDEN_RE.sub("[omitted]", val)
-    if isinstance(val, list):
-        return [_sanitize_public(x) for x in val]
-    if isinstance(val, dict):
-        return {k: _sanitize_public(v) for k, v in val.items() if str(k).lower() not in S1_FORBIDDEN_KEYS}
-    return val
-
-
-def flagged_details(db: Path = DEFAULT_DB_PATH) -> dict[str, list[dict]]:
-    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    out: dict[str, list[dict]] = defaultdict(list)
-    for pid, det, ver, tier, score, thr, loc, ev_s, ctx_s in c.execute(
-        "SELECT f.paper_id, f.detector_name, f.detector_version, f.tier, f.score, f.threshold, f.location, f.evidence_json, f.source_context_json "
-        "FROM findings f JOIN papers p ON p.paper_id = f.paper_id "
-        "WHERE p.state IN ('CANDIDATE', 'AGENT_TRIAGED') ORDER BY f.tier ASC, f.finding_id ASC"
-    ):
-        ev = json.loads(ev_s or "{}")
-        ctx = json.loads(ctx_s or "{}")
-        ev_clean = {k: v for k, v in ev.items() if k not in ("printed", "cells") and str(k).lower() not in S1_FORBIDDEN_KEYS}
-        sl = ctx.get("second_look")
-        out[pid].append(_sanitize_public({
-            "detector": det or "",
-            "version": ver or "",
-            "tier": tier or "",
-            "location": loc or "",
-            "score": score,
-            "threshold": thr,
-            "claim": ctx.get("claim", ""),
-            "quote": ctx.get("quote", ""),
-            "second_look": sl if isinstance(sl, dict) else None,
-            "evidence": ev_clean,
-        }))
-    c.close()
-    return dict(out)
-
-
 def checked_rows(db: Path = DEFAULT_DB_PATH) -> list[dict]:
     c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     findings_by_paper: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    for pid, det, loc in c.execute("SELECT paper_id, detector_name, location FROM findings ORDER BY finding_id"):
-        findings_by_paper[pid].append((det or "", loc or ""))
+    cleared: set[str] = set()  # papers with a flag that is not published (build_flagged.withheld)
+    for pid, det, loc, ctx in c.execute("SELECT paper_id, detector_name, location, source_context_json FROM findings ORDER BY tier, finding_id"):
+        if build_flagged.withheld(det or "", json.loads(ctx or "{}")):
+            cleared.add(pid)
+        else:
+            findings_by_paper[pid].append((det or "", loc or ""))
     out = []
     for pid, doi, title, year, venue, field, state, when in c.execute(
             "SELECT paper_id, doi, title, year, venue, field_profile, state, screened_at FROM papers WHERE state != 'QUEUED'"):
-        if state == "NO_SIGNAL":
+        if state == "NO_SIGNAL" or (state in ("CANDIDATE", "AGENT_TRIAGED") and pid in cleared and pid not in findings_by_paper):
             status = "No public finding"
         elif state in ("CANDIDATE", "AGENT_TRIAGED"):
             status = _format_flag_summary(findings_by_paper.get(pid, []))
@@ -275,7 +242,7 @@ def row_html(r: dict) -> str:
     doi = f' · <a href="https://doi.org/{esc(r["doi"])}">doi:{esc(r["doi"])}</a>' if r["doi"] else ""
     st = esc(r["public_status"])
     if r["public_status"].startswith("Automated flag for review:"):
-        st += f' <a class="small" href="../index.html?status=flagged&amp;paper={esc(r["paper_id"])}">Inspect details</a>'
+        st += f' <a class="d-link" href="../../flagged/?open=ris%3A{esc(r["paper_id"])}">See the flagged passage</a>'
     return (f'<tr><td><a href="{esc(link)}">{t}</a><div class="dim small">{esc(r["paper_id"])}{doi}</div></td>'
             f'<td>{esc(r["journal"])}</td><td>{esc(r["field"])}</td><td>{esc(r["checked"])}</td><td>{st}</td></tr>')
 
@@ -283,15 +250,12 @@ def row_html(r: dict) -> str:
 TABLE_HEAD = '<div class="scroll"><table class="plain list"><thead><tr><th>Paper</th><th>Journal</th><th>Field</th><th>Checked</th><th>Public finding</th></tr></thead><tbody>'
 
 
-def build_checked(rows: list[dict], details: dict[str, list[dict]] | None = None) -> list[str]:
+def build_checked(rows: list[dict]) -> list[str]:
     base = EXTRA / "checked"
     if base.exists():
         for p in sorted(base.rglob("*"), reverse=True):
             p.unlink() if p.is_file() else p.rmdir()
     (base / "data").mkdir(parents=True)
-    (base / "data" / "flagged_details.json").write_text(
-        json.dumps(details or {}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
-    )
     by_year: dict[int, list[dict]] = defaultdict(list)
     for r in rows:
         by_year[r["year"]].append(r)
@@ -319,7 +283,7 @@ def build_checked(rows: list[dict], details: dict[str, list[dict]] | None = None
 <p>Every paper the screen has taken so far: <b>{len(rows):,}</b> open-access papers with an author affiliated in India (<b>{len(flagged_rows):,}</b> with automated flags for review).
 Search here before repeating a check: each row says when the paper was checked and what, if anything, was flagged. The checks that ran are listed on the <a href="../checks/">checks page</a>.</p>
 <p>An <b>Automated flag for review</b> indicates a potential numerical, statistical, or citation discrepancy worth checking — not misconduct or bad faith.
-<a href="?status=flagged">Show flagged papers only</a> · <a href="../data/flagged_papers.csv">Download flagged papers (CSV)</a> · <a href="../read.html#flag">How to read flags</a>.</p>
+<a href="../flagged/">Open the flagged papers, each at the exact passage</a> · <a href="../data/flagged_papers.csv">Download flagged papers (CSV)</a> · <a href="../read.html#flag">How to read flags</a>.</p>
 <form class="filters" id="f" onsubmit="return false">
   <label>Search title, journal, PMCID, DOI or flag<input id="q" type="search" autocomplete="off"></label>
   <label>Status<select id="st"><option value="">All statuses</option><option value="flagged">Flagged for review ({len(flagged_rows):,})</option><option value="clean">No public finding</option><option value="not_screened">Not screened</option></select></label>
@@ -336,7 +300,7 @@ Search here before repeating a check: each row says when the paper was checked a
     busiest = max(by_year, key=lambda y: len(by_year[y]))
     script = '<script>window.YEARS=' + json.dumps(years) + ';window.BUSIEST="' + (str(busiest) if busiest else "year-unknown") + '";</script>\n<script src="checked.js"></script>\n'
     jsonld = {"@context": "https://schema.org", "@type": "Dataset", "name": "Papers checked by the Research Integrity Screen India",
-              "description": "List of open-access research papers with an Indian affiliation that the Research Integrity Screen has checked, with the date checked. No results per paper.",
+              "description": "List of open-access research papers with an Indian affiliation that the Research Integrity Screen has checked, with the date checked and any automated flag for review.",
               "url": URL + "checked/", "isAccessibleForFree": True, "creator": {"@type": "Organization", "name": "Research Integrity Screen India", "url": URL},
               "distribution": [{"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": f"{URL}data/checked_papers_{y}.csv"} for y in years],
               "temporalCoverage": "2015/2025", "spatialCoverage": "India", "dateModified": TODAY}
@@ -363,42 +327,14 @@ Search here before repeating a check: each row says when the paper was checked a
 
 CHECKED_JS = r"""(() => {
   const $ = s => document.querySelector(s), cache = {}, rows = $("tbody"), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-  const LOOK = { holds: "the numbers or words do conflict", explained: "the paper gives a reason", misread: "the software misread the text", unclear: "could not tell" };
-  let hits = [], shown = 0, detailsCache = null;
+  let hits = [], shown = 0;
   const link = p => p.startsWith("PMC") ? `https://pmc.ncbi.nlm.nih.gov/articles/${p}/` : /^arxiv/i.test(p) ? `https://arxiv.org/abs/${p.slice(6)}` : "";
   const statusCell = r => r.public_status.startsWith("Automated flag for review:")
-    ? `${esc(r.public_status)} <button type="button" class="flag-btn" data-pid="${esc(r.paper_id)}" aria-expanded="false">Inspect details</button>`
+    ? `${esc(r.public_status)} <a class="d-link" href="../flagged/?open=${encodeURIComponent("ris:" + r.paper_id)}">See the flagged passage</a>`
     : esc(r.public_status);
   const tr = r => `<tr data-pid="${esc(r.paper_id)}"><td><a href="${link(r.paper_id)}">${r.title ? esc(r.title) : `<span class="dim">Title not shown here; open ${esc(r.paper_id)}</span>`}</a><div class="dim small">${esc(r.paper_id)}${r.doi ? ` · <a href="https://doi.org/${esc(r.doi)}">doi:${esc(r.doi)}</a>` : ""}</div></td><td>${esc(r.journal)}</td><td>${esc(r.field)}</td><td>${esc(r.checked)}</td><td>${statusCell(r)}</td></tr>`;
   const load = y => cache[y] ??= fetch(`data/${y}.json`).then(r => r.json());
-  const loadDetails = () => detailsCache ??= fetch("data/flagged_details.json").then(r => r.json());
   const matchStatus = (r, st) => !st || (st === "flagged" ? r.public_status.startsWith("Automated flag for review:") : st === "clean" ? r.public_status === "No public finding" : r.public_status.startsWith("Not screened:"));
-  function renderDetails(pid, items) {
-    if (!items || !items.length) return `<div class="finding-card"><p class="dim">No detailed finding records stored for ${esc(pid)}.</p></div>`;
-    return items.map(f => {
-      const tier = f.tier === "T1" ? "Moderate / strong signal (T1)" : "Supporting signal (T2)";
-      const look = f.second_look ? `<div class="look-box"><b>AI second look: ${esc(LOOK[f.second_look.verdict] || f.second_look.verdict)}.</b> ${esc(f.second_look.reason || "")}${f.second_look.quote ? ` <q>${esc(f.second_look.quote)}</q>` : ""}</div>` : "";
-      const ev = Object.entries(f.evidence || {}).map(([k, v]) => `<span><b>${esc(k.replace(/_/g, " "))}:</b> ${esc(Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v)}</span>`).join("");
-      const q = f.quote ? `<blockquote class="finding-quote">${esc(f.quote)}</blockquote>` : "";
-      return `<div class="finding-card"><div class="finding-meta"><span class="tier-pill">${esc(tier)}</span> <b>${esc(f.location || "Paper")}</b> · <span class="dim">${esc((f.detector || "").replace(/_/g, " "))} ${esc(f.version || "")}</span></div>${f.claim ? `<p class="finding-claim">${esc(f.claim)}</p>` : ""}${look}${ev ? `<div class="finding-ev">${ev}</div>` : ""}${q}</div>`;
-    }).join("");
-  }
-  async function toggleDetail(btn) {
-    const pid = btn.dataset.pid, row = btn.closest("tr"), next = row.nextElementSibling;
-    if (next && next.classList.contains("detail-row") && next.dataset.pid === pid) {
-      next.remove(); btn.setAttribute("aria-expanded", "false"); btn.textContent = "Inspect details"; return;
-    }
-    btn.disabled = true; btn.textContent = "Loading…";
-    try {
-      const all = await loadDetails();
-      const dr = document.createElement("tr");
-      dr.className = "detail-row"; dr.dataset.pid = pid;
-      dr.innerHTML = `<td colspan="5">${renderDetails(pid, all[pid])}</td>`;
-      row.after(dr);
-      btn.setAttribute("aria-expanded", "true"); btn.textContent = "Hide details";
-    } finally { btn.disabled = false; }
-  }
-  rows.addEventListener("click", e => { const b = e.target.closest(".flag-btn"); if (b) toggleDetail(b); });
   async function run() {
     const y = $("#y").value, fd = $("#fd").value, st = $("#st").value, q = $("#q").value.trim().toLowerCase();
     $("#count").textContent = "Loading…";
@@ -406,8 +342,6 @@ CHECKED_JS = r"""(() => {
     hits = sets.flat().filter(r => (!fd || r.field === fd) && matchStatus(r, st) && (!q || `${r.title} ${r.journal} ${r.paper_id} ${r.doi} ${r.public_status}`.toLowerCase().includes(q)));
     shown = 0; rows.innerHTML = ""; more();
     $("#count").textContent = `${hits.length.toLocaleString()} papers`;
-    const want = new URLSearchParams(location.search).get("paper");
-    if (want) { const b = rows.querySelector(`.flag-btn[data-pid="${CSS.escape(want)}"]`); if (b) toggleDetail(b); }
   }
   function more() { rows.insertAdjacentHTML("beforeend", hits.slice(shown, shown + 200).map(tr).join("")); shown += 200; $("#more").hidden = shown >= hits.length; }
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 250); });
@@ -462,8 +396,8 @@ They are taken highest <a href="method.html#ladder">priority</a> first, so the p
 <ul>
 <li>It makes no judgement about people, intent or institutions, and never ranks authors or institutions.</li>
 <li>A flag means printed items do not agree by a stated rule. Typesetting, rounding, subgroups and ordinary explanations are common; the <a href="read.html">guide</a> lists them.</li>
-<li>Flags are not shown paper by paper until a person has reviewed them ({s['person_reviewed']} reviewed so far). Counts of flags are on the <a href="./">results page</a>.</li>
-<li>It does not host papers, figures or data. Every paper links to its open copy on PubMed Central or arXiv.</li>
+<li>It does not treat a flag as a finding. The <a href="flagged/">flagged papers</a> are listed so that anyone can check them; a person has reviewed {s['person_reviewed']} so far, and some flags are wrong.</li>
+<li>It does not host papers, figures or data. When you open a flagged paper, your browser loads its text from PubMed Central.</li>
 </ul>
 <h2>Sources</h2>
 <ul>
@@ -488,8 +422,8 @@ A flag is a pointer to a page and a line, with the exact quote. It is not a conc
 <li>A reference cited before the cited paper was retracted, or cited because it was retracted.</li>
 <li>The software misreading a table or a symbol.</li>
 </ul>
-<p>Every flag gets an automated second look for these reasons. When a paper is flagged in the <a href="checked/?status=flagged">list of papers checked</a>,
-the entry states objectively what the software flagged for review; it does not allege misconduct or bad faith. Significant cases may be reviewed more thoroughly before any note is sent to the journal or authors.</p>
+<p>Flags get an automated second look for these reasons as the budget allows; the Status column says which are still waiting for one. A flag that the second look explains is not listed. Each of the <a href="flagged/">flagged papers</a> opens at the passage concerned,
+and the entry states objectively what the software flagged for review; it does not allege misconduct or bad faith. Significant cases may be reviewed more thoroughly before any note is sent to the journal or authors.</p>
 <h2 id="no-public-finding">What "No public finding" and "Automated flag for review" mean</h2>
 <p>In the <a href="checked/">list of papers checked</a>, <b>No public finding</b> means the automated checks found no discrepancy above threshold.
 <b>Automated flag for review</b> lists the specific numerical, statistical, or citation check(s) triggered and their location in the paper, so anyone can inspect them directly.</p>
@@ -539,17 +473,8 @@ EXTRA_CSS = """
 .cols { columns: 4 160px; }
 .filters input { display: block; width: 100%; height: 38px; margin-top: 2px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: #FAF8F3; font-size: 16px; }
 .foot { padding-top: 0; color: var(--ink2); font-size: 14px; }
-.flag-btn { display: inline-block; margin-left: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #1A6B6D; background: #EDF4F3; border: 1px solid #BCD5D3; border-radius: 999px; cursor: pointer; }
-.flag-btn:hover { background: #1A6B6D; color: #fff; }
-.detail-row td { background: #F7F4EC; padding: 12px 14px !important; border-bottom: 2px solid var(--line2); }
-.finding-card { background: #fff; border: 1px solid var(--line2); border-left: 3px solid #A46F1E; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.finding-card:last-child { margin-bottom: 0; }
-.finding-meta { font-size: 13px; margin-bottom: 4px; }
-.tier-pill { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 600; border-radius: 999px; background: #F6EFE2; color: #8A5600; border: 1px solid #D8C3A0; margin-right: 4px; }
-.finding-claim { margin: 4px 0; font-size: 14px; }
-.look-box { margin: 6px 0; padding: 6px 9px; background: #FAF8F3; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
-.finding-ev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); margin: 4px 0; }
-.finding-quote { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line2); background: #FAF8F3; font-size: 13px; color: var(--ink2); }
+.d-link { font-weight: 600; white-space: nowrap; }
+.callout { display: inline-block; margin: 4px 0 10px; padding: 9px 14px; border-radius: 6px; background: #1A6B6D; color: #fff !important; font-weight: 600; text-decoration: none; }
 @media (max-width: 700px) { .list thead { display: none; } .list tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); } .list td { display: block; padding: 1px 0 !important; border: 0 !important; } .list td:nth-child(n+2) { font-size: 14px; color: var(--ink2); } }
 """
 
@@ -557,8 +482,13 @@ EXTRA_CSS = """
 def build() -> dict:
     summary = json.loads((DOCS / "summary.json").read_text(encoding="utf-8"))
     rows = checked_rows()
-    details = flagged_details()
-    paths = ["", "method.html"] + build_text_pages(summary, rows) + build_checks() + build_checked(rows, details)
+    paths = ["", "flagged/", "method.html"] + build_text_pages(summary, rows) + build_checks() + build_checked(rows)
+    store = build_flagged.IssueStore(MAIN / "data" / "interim" / "rw_issues.db", DEFAULT_DB_PATH)
+    table, details = build_flagged.collect(store, _format_flag_summary)
+    title, about = "Flagged papers | Research Integrity Screen India", "Papers with an automated flag for review, each opening at the passage that was flagged. No flag is confirmed until a person reviews it."
+    build_flagged.write(EXTRA, table, details, f'<title>{title}</title>\n  <meta name="description" content="{about}">\n  {head_tags("flagged/", title, about)}', nav(1, "flagged/"))
+    print(f"Flagged papers page: {len(table):,} papers, {sum(len(d['items']) for d in details.values()):,} flags, "
+          f"{sum(bool(x['block']) for d in details.values() for x in d['items']):,} with an exact place")
     dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "Research Integrity Screen India: results",
                "description": "Counts of automated integrity checks on open-access research papers with an Indian affiliation, the method, and the list of papers checked.",
                "url": URL, "isAccessibleForFree": True, "spatialCoverage": "India", "dateModified": TODAY,

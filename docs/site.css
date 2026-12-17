@@ -54,15 +54,6 @@ thead { position: static; }
 .cols { columns: 4 160px; }
 .filters input { display: block; width: 100%; height: 38px; margin-top: 2px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: #FAF8F3; font-size: 16px; }
 .foot { padding-top: 0; color: var(--ink2); font-size: 14px; }
-.flag-btn { display: inline-block; margin-left: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #1A6B6D; background: #EDF4F3; border: 1px solid #BCD5D3; border-radius: 999px; cursor: pointer; }
-.flag-btn:hover { background: #1A6B6D; color: #fff; }
-.detail-row td { background: #F7F4EC; padding: 12px 14px !important; border-bottom: 2px solid var(--line2); }
-.finding-card { background: #fff; border: 1px solid var(--line2); border-left: 3px solid #A46F1E; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
-.finding-card:last-child { margin-bottom: 0; }
-.finding-meta { font-size: 13px; margin-bottom: 4px; }
-.tier-pill { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 600; border-radius: 999px; background: #F6EFE2; color: #8A5600; border: 1px solid #D8C3A0; margin-right: 4px; }
-.finding-claim { margin: 4px 0; font-size: 14px; }
-.look-box { margin: 6px 0; padding: 6px 9px; background: #FAF8F3; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
-.finding-ev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); margin: 4px 0; }
-.finding-quote { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line2); background: #FAF8F3; font-size: 13px; color: var(--ink2); }
+.d-link { font-weight: 600; white-space: nowrap; }
+.callout { display: inline-block; margin: 4px 0 10px; padding: 9px 14px; border-radius: 6px; background: #1A6B6D; color: #fff !important; font-weight: 600; text-decoration: none; }
 @media (max-width: 700px) { .list thead { display: none; } .list tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); } .list td { display: block; padding: 1px 0 !important; border: 0 !important; } .list td:nth-child(n+2) { font-size: 14px; color: var(--ink2); } }

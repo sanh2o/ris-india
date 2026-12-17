@@ -14,7 +14,7 @@
     for (const el of document.querySelectorAll("[data-v]")) el.textContent = num(m[el.dataset.v]);
     const flagged = new Map(m.checks.map((c) => [c.name, c.flagged]));
     $("checks").innerHTML = Object.entries(CHECKS).sort((a, b) => (flagged.get(b[0]) || 0) - (flagged.get(a[0]) || 0)).map(([k, t]) => `<tr><td>${t}</td><td>${num(flagged.get(k) || 0)}</td></tr>`).join("");
-    $("severity").innerHTML = m.own_degrees.map(([k, n]) => `<tr><td class="d-${esc(k.split(" ")[0])}">${esc(k)}</td><td>${num(n)}</td></tr>`).join("");
+    $("severity").innerHTML = m.own_degrees.map(([k, n]) => `<tr><td class="d-${esc(k.split(" ")[0])}">${n ? `<a href="flagged/?degree=${encodeURIComponent(k)}">${esc(k)}</a>` : esc(k)}</td><td>${num(n)}</td></tr>`).join("");
   });
 
   let opened = false;

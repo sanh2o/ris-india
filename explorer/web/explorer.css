@@ -166,6 +166,7 @@ div.loc { opacity: .9; }
 #r-text h3.hit, #r-text h4.hit { padding: 6px 12px; border-radius: 6px; }
 #r-text p.about { background: var(--ochre-soft); box-shadow: 0 0 0 6px var(--ochre-soft); }
 #r-text .cite.hot { background: #E9C9BC; font-weight: 600; }
+#r-text mark { background: #FFD58A; color: inherit; padding: 1px 0; }
 .tag { display: block; margin-bottom: 6px; color: var(--terra); font: 600 13px/1.4 var(--sans); }
 .tag q { display: none; quotes: none; margin-top: 4px; color: var(--ink); font: 15px/1.45 var(--serif); }
 .blank { padding: 8vh 0; font: 16px/1.55 var(--sans); }

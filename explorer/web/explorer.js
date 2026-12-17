@@ -3,6 +3,9 @@
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const num = (n) => Number(n || 0).toLocaleString();
+  const PUB = window.RIS_PUBLIC; // set only on the public site, where static-api.js answers the API calls
+  const fetch = PUB ? PUB.fetch : window.fetch.bind(window);
+  const METHOD = PUB ? PUB.method : "method";
 
   // ------------------------------------------------------------ columns
   // f: facet (tick list) | text (contains) | year / date (range)
@@ -27,9 +30,9 @@
     { k: "text", t: "Paper text", w: 122, f: "facet", html: (r) => `<div${r.text === "Full text" ? "" : ' class="none"'}>${esc(r.text)}</div>` },
     { k: "checked", t: "Checked in", w: 140, f: "facet", html: (r) => `<div${r.checked === "Passes 1 and 2" ? "" : ' class="none"'}>${esc(r.checked)}</div>` },
     { k: "flagged_in", t: "Flagged in", w: 120, f: "facet", html: (r) => `<div${r.flagged_in_text === "No flag" || r.flagged_in_text === "Not our check" ? ' class="none"' : ""}>${esc(r.flagged_in_text)}</div>` },
-  ];
+  ].filter((c) => !PUB?.hide.includes(c.k)).map((c) => ({ ...c, t: PUB?.titles[c.k] || c.t }));
   const ANYWHERE = ["Abstract", "Introduction", "Methods", "Results", "Discussion", "Conclusion", "References", "Supplement", "Other"];
-  const VIEWS = [["ours", "Flagged by us", "ours"], ["analysed", "Analysed by us", "ours"], ["clean", "Nothing flagged by us", "ours"], ["notices", "Show issues found by others", "theirs"]];
+  const VIEWS = [["ours", "Flagged by us", "ours"], ["analysed", "Analysed by us", "ours"], ["clean", "Nothing flagged by us", "ours"], ["notices", "Show issues found by others", "theirs"]].filter(([k]) => !PUB || PUB.views[k]);
   const KEYS = ["view", "q", "degree", "issue", "where", "title", "journal", "field", "institution", "tier", "year_min", "year_max", "status", "date_min", "date_max", "text", "source", "checked", "flagged_in"];
   const dflt = () => ({ sort: S.f.view === "notices" ? "where" : "degree", order: "desc" });
 
@@ -92,7 +95,7 @@
     const mine = gen;
     pages = new Map();
     $("grid").scrollTop = 0;
-    $("csv").href = `api/issues?${query({ format: "csv", limit: 20000 })}`;
+    $("csv").href = PUB ? PUB.csv : `api/issues?${query({ format: "csv", limit: 20000 })}`;
     drawHead();
     try {
       await load(0);
@@ -166,7 +169,7 @@
     $("degrees").innerHTML = DEGREES.map((d) => `<button type="button" id="d-${d.split(" ")[0]}" data-degree="${d}" aria-pressed="${picked.includes(d)}" class="${tone(d)}${picked.includes(d) ? " on" : ""}">${d} ${num(n.get(d))}</button>`).join("");
     const places = ANYWHERE.join("|");
     let h = `<button type="button" data-set="where" data-v="${places}" class="${on("where", places) ? "on" : ""}">Exact place known</button>
-      <button type="button" data-set="text" data-v="Full text" class="${on("text", "Full text") ? "on" : ""}">Full text open</button>`;
+      ${PUB ? "" : `<button type="button" data-set="text" data-v="Full text" class="${on("text", "Full text") ? "on" : ""}">Full text open</button>`}`;
     for (const [k, v] of Object.entries(S.f)) {
       if ((k === "where" && v === places) || (k === "text" && v === "Full text") || k === "q" || k === "degree" || k === "view") continue;
       const c = COLS.find((x) => x.k === k.replace(/_(min|max)$/, ""));
@@ -268,7 +271,8 @@
     if (d.has_text) t = await fetch(`api/text/${encodeURIComponent(key)}`).then((r) => r.json()).catch(() => ({ available: false, reason: "The paper text did not load. Reload to try again." }));
     if (mine !== readGen) return;
     paper = { d, t };
-    if (t.available) { d.locations = t.locations; drawText(t); }
+    if (t.locations) d.locations = t.locations;
+    if (t.available) drawText(t);
     else $("r-text").innerHTML = `<div class="blank"><p>${esc(t.reason || t.error)}</p>${d.doi_url ? `<a class="go main" href="${esc(d.doi_url)}" target="_blank" rel="noopener">Read it at the publisher ↗</a>` : ""}</div>`;
     drawIssue(d);
     const first = d.locations.findIndex((x) => x.status === "located");
@@ -280,6 +284,8 @@
     not_in_text: "Named in the notice, but no matching label in the open copy",
     supplement: "In the supplementary files, which the open copy does not include",
     no_full_text: "The paper's text is not open access",
+    elsewhere: "Quoted from the paper's open copy",
+    moved: "This passage could not be matched in the copy now on PubMed Central",
     unresolved: "Looking for this place in the paper…",
   };
   const LOOK = { holds: "the numbers or words do conflict", explained: "the paper gives a reason", misread: "the software misread the text", unclear: "could not tell" };
@@ -306,7 +312,7 @@
       <p class="big">${esc(d.issue_text)}</p>
       <p class="dim">${esc(d.status)}${d.date ? `, ${esc(d.date)}` : ""}.</p>
       <div class="rating ${tone(d.degree)}"><b>Severity: ${esc(d.degree)}</b>${d.degree_parts.length ? ` (${d.points} of 6 points)<table>${d.degree_parts.map(([a, b, c]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${c}</td></tr>`).join("")}</table>` : ""}</div>
-      <p><a href="method#severity">How severity is worked out</a></p>
+      <p><a href="${METHOD}#severity">How severity is worked out</a></p>
       <h3>Where in the paper</h3>
       ${locs || `<p>${none}</p>`}
       <div id="r-go"></div>
@@ -314,7 +320,7 @@
       ${d.reasons.length ? `<details><summary>Reasons as listed by Retraction Watch</summary><p>${d.reasons.map(esc).join("<br>")}</p></details>` : ""}
       <h3>Paper</h3>
       <dl><dt>Journal</dt><dd>${esc(d.journal)}${d.year ? `, ${esc(d.year)}` : ""}</dd><dt>DOI</dt><dd>${d.doi_url ? `<a href="${esc(d.doi_url)}" target="_blank" rel="noopener">${esc(d.doi)}</a>` : esc(d.doi || "None listed")}</dd>
-      <dt>Field</dt><dd>${esc(d.field)}</dd><dt>Institution</dt><dd>${esc(d.institution || "Not listed")}</dd></dl>
+      <dt>Field</dt><dd>${esc(d.field)}</dd>${PUB ? "" : `<dt>Institution</dt><dd>${esc(d.institution || "Not listed")}</dd>`}</dl>
       ${d.links.filter((u) => /^https?:/.test(u)).map((u) => `<p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/, "").slice(0, 46))} ↗</a></p>`).join("")}`;
     drawLinks();
   }
@@ -322,7 +328,7 @@
     if (!$("r-go")) return;
     const d = paper?.d, x = d?.locations[S.loc];
     $("r-go").innerHTML = !d ? "" : [
-      x?.status === "located" && x.url ? `<a class="go main" href="${esc(x.url)}" target="_blank" rel="noopener">Open ${esc(x.label)} on ${esc(paper.t.site)} ↗</a>`
+      x?.url && (x.status === "located" || PUB) ? `<a class="go main" href="${esc(x.url)}" target="_blank" rel="noopener">Open ${esc(x.label)} on ${esc(paper.t.site)} ↗</a>`
         : paper.t.available ? `<a class="go main" href="${esc(paper.t.url)}" target="_blank" rel="noopener">Open on ${esc(paper.t.site)} ↗</a>` : "",
       d.notice_url ? `<a class="go" href="${esc(d.notice_url)}" target="_blank" rel="noopener">Read the notice ↗</a>` : "",
     ].join("");
@@ -349,6 +355,40 @@
     }
   }
 
+  // The exact words or cells that were flagged, marked inside their paragraph or table.
+  const bare = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  function markWords(el, words) {
+    const want = bare(words), at = [];
+    let flat = "";
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) for (let i = 0; i < n.data.length; i++) for (const c of bare(n.data[i])) { flat += c; at.push([n, i]); }
+    const a = want ? flat.indexOf(want) : -1;
+    if (a < 0) return false;
+    const spans = new Map(); // text node -> first and last character flagged
+    for (const [n, i] of at.slice(a, a + want.length)) spans.set(n, [spans.get(n)?.[0] ?? i, i]);
+    const ends = [...spans.keys()].pop(), last = spans.get(ends); // keep a closing "%)" with its number
+    last[1] += /^[%)\]]*/.exec(ends.data.slice(last[1] + 1))[0].length;
+    for (const [n, [from, to]] of spans) { const r = document.createRange(); r.setStart(n, from); r.setEnd(n, to + 1); r.surroundContents(document.createElement("mark")); }
+    return true;
+  }
+  function markPassage(el, x) {
+    const ev = x.finding?.evidence || {}, quote = x.quotes?.[0];
+    if (!x.finding) return;
+    if (el.tagName === "FIGURE") {
+      const rows = [...el.querySelectorAll("tr")], cells = Array.isArray(ev.cells) ? ev.cells : [];
+      for (const c of cells) {
+        const same = (tr) => [...tr.cells].filter((td) => bare(td.textContent) === bare(c.cell));
+        const tr = rows.find((r) => bare(r.cells[0]?.textContent) === bare(c.row) && same(r).length) || rows.find((r) => same(r).length);
+        for (const td of tr ? same(tr) : []) if (!td.querySelector("mark")) markWords(td, td.textContent);
+      }
+      if (!cells.length && quote) for (const part of [quote, ...quote.split(/;\s|\s\|\s/)]) if (markWords(el, part)) break;
+    } else if (!markWords(el, typeof ev.printed === "string" ? ev.printed : quote) && !markWords(el, quote)) {
+      const w = String(quote || "").split(/\s+/); // the stored words can run on past this paragraph: mark the first stretch that is in it
+      for (let i = 0; i + 8 <= w.length; i++) if (markWords(el, w.slice(i, i + 24).join(" ")) || markWords(el, w.slice(i, i + 8).join(" "))) break;
+    }
+    if (ev.abstract_quote) for (const p of $("r-text").querySelectorAll("p")) if (markWords(p, ev.abstract_quote)) break;
+  }
+
   let settle = null;
   function goTo(i, first) {
     if (i == null || i < 0 || !paper?.t.available) { drawLinks(); return; }
@@ -358,10 +398,12 @@
     for (const b of $("r-issue").querySelectorAll("[data-loc]")) b.classList.toggle("on", Number(b.dataset.loc) === i);
     for (const el of box.querySelectorAll(".hit, .about, .hot")) el.classList.remove("hit", "about", "hot");
     box.querySelector(".tag")?.remove();
+    for (const m of box.querySelectorAll("mark")) { const up = m.parentNode; m.replaceWith(...m.childNodes); up.normalize(); }
     const el = $(x.block);
     if (!el) return;
     el.classList.add("hit");
     el.insertAdjacentHTML("beforebegin", `<span class="tag">${x.by === "ai" ? "AI match for the notice's description" : x.finding ? "Flagged by our check" : "Named in the notice"}: ${esc(x.label)}${x.section ? `, in ${esc(x.section)}` : ""}${x.quotes?.[0] ? `<q>${esc(x.quotes[0])}</q>` : ""}</span>`);
+    markPassage(el, x);
     const id = paper.t.blocks.find((b) => b.k === x.block)?.id;
     if (id) for (const c of box.querySelectorAll(".cite")) if (c.dataset.rid.split(" ").includes(id)) { c.classList.add("hot"); c.closest("p")?.classList.add("about"); }
     const jump = () => (el.previousElementSibling || el).scrollIntoView({ block: "start" });
@@ -416,7 +458,7 @@
     $("pop").innerHTML = `<div class="scale"><p><b>Severity is how much is reported about a paper</b>, from 0 to 6 points. It is not a judgement of any person, or of intent.</p>
       <p>${theirs ? "Outcome: retraction 2, expression of concern 1, correction 0." : "Review: 0 until a person confirms the flag, 1 after that, 2 after an outside expert agrees."}<br>Kind: a problem in the paper's content 2, in references or process 1.<br>Extent: 4 or more places or issue types 2, two or three 1.</p>
       <table>${[["Very high", "6"], ["High", "5"], ["Moderate", "3 or 4"], ["Low", "0 to 2"]].map(([n, p]) => `<tr><td class="${tone(n)}">${n}</td><td>${p} points</td></tr>`).join("")}</table>
-      ${theirs ? "" : "<p>No flag of ours can pass Moderate until a person has confirmed it.</p>"}<a href="method#severity">Full explanation with examples</a></div>`;
+      ${theirs ? "" : "<p>No flag of ours can pass Moderate until a person has confirmed it.</p>"}<a href="${METHOD}#severity">Full explanation with examples</a></div>`;
     place(e.currentTarget);
   });
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#pop, [data-pop], #cols-btn, #scale-btn")) closePop(); });
@@ -480,5 +522,5 @@
   $("q").value = S.f.q || "";
   refresh();
   if (S.open) showReader(S.open);
-  $("sub").textContent = "Problems our checks flag in papers with an Indian affiliation. No flag is confirmed until a person reviews it.";
+  $("sub").textContent = PUB ? PUB.sub : "Problems our checks flag in papers with an Indian affiliation. No flag is confirmed until a person reviews it.";
 })();

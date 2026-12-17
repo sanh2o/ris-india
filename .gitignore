@@ -3,6 +3,7 @@ data/interim/*
 !.gitkeep
 docs/checked/
 docs/data/
+docs/flagged/
 logs/
 evidence/
 approvals/

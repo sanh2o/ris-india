@@ -1,4 +1,4 @@
-"""The list of papers checked must not tell flagged papers apart, and must pass the S2 word rule."""
+"""The public lists: neutral flag wording, no flags the second look cleared, and the S2 word rule."""
 from __future__ import annotations
 
 import sys
@@ -27,21 +27,31 @@ class TestCheckedList(unittest.TestCase):
                 "INSERT INTO findings (paper_id, finding_type, detector_name, detector_version, tier, score, threshold, location, review_state, evidence_json, source_context_json, created_at) "
                 "VALUES ('PMC2', 'number', 'number_mismatch', '0.1.0', 'T2', 1.0, 0.5, 'Table 2', 'CANDIDATE', '{}', '{}', '2026-12-16T00:00:00Z')"
             )
+            upsert_paper(c, paper_id="PMC6", tier="Development", state="AGENT_TRIAGED", title="A study of rest", year=2020, venue="J", findings_count=1)
+            c.execute(
+                "INSERT INTO findings (finding_id, paper_id, finding_type, detector_name, detector_version, tier, location, source_context_json, created_at) "
+                "VALUES ('PMC6-1', 'PMC6', 'statistic', 'count_percent', '0.3.2', 'T1', 'Table 1', '{\"second_look\": {\"verdict\": \"misread\"}}', '2026-12-16T00:00:00Z')"
+            )
             c.commit()
             c.close()
             rows = {r["paper_id"]: r for r in build_site.checked_rows(db)}
-            details = build_site.flagged_details(db)
         self.assertNotIn("PMC5", rows)
         self.assertEqual(rows["PMC1"]["public_status"], "No public finding")
         self.assertEqual(rows["PMC2"]["public_status"], "Automated flag for review: number mismatch between abstract and results (Table 2)")
         self.assertEqual(rows["PMC3"]["public_status"], "Automated flag for review: automated check triggered")
         self.assertEqual(rows["PMC4"]["public_status"], "Not screened: no open-access full text")
         self.assertEqual(rows["PMC3"]["title"], "")  # a word the S2 rule bans from public pages
-        self.assertIn("PMC2", details)
-        self.assertEqual(details["PMC2"][0]["location"], "Table 2")
-        self.assertEqual(details["PMC2"][0]["detector"], "number_mismatch")
+        self.assertEqual(rows["PMC6"]["public_status"], "No public finding")  # its only flag was cleared on the second look
         for r in rows.values():
             self.assertEqual(set(r), {"paper_id", "doi", "title", "year", "journal", "field", "checked", "public_status"})
+
+    def test_flags_that_are_not_published(self):
+        w = build_site.build_flagged.withheld
+        self.assertTrue(w("count_percent", {"section": "Results", "second_look": {"verdict": "explained"}}))
+        self.assertTrue(w("text_overlap", {"section": "TOSCA Investigators"}))  # a list of people's names (S1)
+        self.assertTrue(w("text_overlap", {"section": "AFFILIATIONS"}))
+        self.assertFalse(w("text_overlap", {"section": "Results", "second_look": {"verdict": "holds"}}))
+        self.assertFalse(w("count_percent", {"section": "", "second_look": None}))
 
     def test_markdown_subset(self):
         h = build_site.markdown("# x 1\n\n## Head\n\nText **b** and `c`.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- one\n- two")
