@@ -30,12 +30,16 @@ class TestCheckedList(unittest.TestCase):
             c.commit()
             c.close()
             rows = {r["paper_id"]: r for r in build_site.checked_rows(db)}
+            details = build_site.flagged_details(db)
         self.assertNotIn("PMC5", rows)
         self.assertEqual(rows["PMC1"]["public_status"], "No public finding")
         self.assertEqual(rows["PMC2"]["public_status"], "Automated flag for review: number mismatch between abstract and results (Table 2)")
         self.assertEqual(rows["PMC3"]["public_status"], "Automated flag for review: automated check triggered")
         self.assertEqual(rows["PMC4"]["public_status"], "Not screened: no open-access full text")
         self.assertEqual(rows["PMC3"]["title"], "")  # a word the S2 rule bans from public pages
+        self.assertIn("PMC2", details)
+        self.assertEqual(details["PMC2"][0]["location"], "Table 2")
+        self.assertEqual(details["PMC2"][0]["detector"], "number_mismatch")
         for r in rows.values():
             self.assertEqual(set(r), {"paper_id", "doi", "title", "year", "journal", "field", "checked", "public_status"})
 

@@ -31,7 +31,7 @@ from pathlib import Path
 
 MAIN = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(MAIN / "src"))
-from guards.publish_guard import S2_FORBIDDEN_RE  # noqa: E402
+from guards.publish_guard import S1_FORBIDDEN_KEYS, S2_FORBIDDEN_RE  # noqa: E402
 from pipeline.tracker_db import DEFAULT_DB_PATH  # noqa: E402
 
 DOCS = MAIN / "docs"
@@ -200,6 +200,44 @@ def _format_flag_summary(findings: list[tuple[str, str]]) -> str:
     return "Automated flag for review: " + "; ".join(shown) + suffix
 
 
+def _sanitize_public(val):
+    if isinstance(val, str):
+        return S2_FORBIDDEN_RE.sub("[omitted]", val)
+    if isinstance(val, list):
+        return [_sanitize_public(x) for x in val]
+    if isinstance(val, dict):
+        return {k: _sanitize_public(v) for k, v in val.items() if str(k).lower() not in S1_FORBIDDEN_KEYS}
+    return val
+
+
+def flagged_details(db: Path = DEFAULT_DB_PATH) -> dict[str, list[dict]]:
+    c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    out: dict[str, list[dict]] = defaultdict(list)
+    for pid, det, ver, tier, score, thr, loc, ev_s, ctx_s in c.execute(
+        "SELECT f.paper_id, f.detector_name, f.detector_version, f.tier, f.score, f.threshold, f.location, f.evidence_json, f.source_context_json "
+        "FROM findings f JOIN papers p ON p.paper_id = f.paper_id "
+        "WHERE p.state IN ('CANDIDATE', 'AGENT_TRIAGED') ORDER BY f.tier ASC, f.finding_id ASC"
+    ):
+        ev = json.loads(ev_s or "{}")
+        ctx = json.loads(ctx_s or "{}")
+        ev_clean = {k: v for k, v in ev.items() if k not in ("printed", "cells") and str(k).lower() not in S1_FORBIDDEN_KEYS}
+        sl = ctx.get("second_look")
+        out[pid].append(_sanitize_public({
+            "detector": det or "",
+            "version": ver or "",
+            "tier": tier or "",
+            "location": loc or "",
+            "score": score,
+            "threshold": thr,
+            "claim": ctx.get("claim", ""),
+            "quote": ctx.get("quote", ""),
+            "second_look": sl if isinstance(sl, dict) else None,
+            "evidence": ev_clean,
+        }))
+    c.close()
+    return dict(out)
+
+
 def checked_rows(db: Path = DEFAULT_DB_PATH) -> list[dict]:
     c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     findings_by_paper: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -235,19 +273,25 @@ def row_html(r: dict) -> str:
     link = paper_link(r["paper_id"])
     t = esc(r["title"]) if r["title"] else f'<span class="dim">Title not shown here; open {esc(r["paper_id"])}</span>'
     doi = f' · <a href="https://doi.org/{esc(r["doi"])}">doi:{esc(r["doi"])}</a>' if r["doi"] else ""
+    st = esc(r["public_status"])
+    if r["public_status"].startswith("Automated flag for review:"):
+        st += f' <a class="small" href="../index.html?status=flagged&amp;paper={esc(r["paper_id"])}">Inspect details</a>'
     return (f'<tr><td><a href="{esc(link)}">{t}</a><div class="dim small">{esc(r["paper_id"])}{doi}</div></td>'
-            f'<td>{esc(r["journal"])}</td><td>{esc(r["field"])}</td><td>{esc(r["checked"])}</td><td>{esc(r["public_status"])}</td></tr>')
+            f'<td>{esc(r["journal"])}</td><td>{esc(r["field"])}</td><td>{esc(r["checked"])}</td><td>{st}</td></tr>')
 
 
 TABLE_HEAD = '<div class="scroll"><table class="plain list"><thead><tr><th>Paper</th><th>Journal</th><th>Field</th><th>Checked</th><th>Public finding</th></tr></thead><tbody>'
 
 
-def build_checked(rows: list[dict]) -> list[str]:
+def build_checked(rows: list[dict], details: dict[str, list[dict]] | None = None) -> list[str]:
     base = EXTRA / "checked"
     if base.exists():
         for p in sorted(base.rglob("*"), reverse=True):
             p.unlink() if p.is_file() else p.rmdir()
     (base / "data").mkdir(parents=True)
+    (base / "data" / "flagged_details.json").write_text(
+        json.dumps(details or {}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
     by_year: dict[int, list[dict]] = defaultdict(list)
     for r in rows:
         by_year[r["year"]].append(r)
@@ -319,11 +363,42 @@ Search here before repeating a check: each row says when the paper was checked a
 
 CHECKED_JS = r"""(() => {
   const $ = s => document.querySelector(s), cache = {}, rows = $("tbody"), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-  let hits = [], shown = 0;
+  const LOOK = { holds: "the numbers or words do conflict", explained: "the paper gives a reason", misread: "the software misread the text", unclear: "could not tell" };
+  let hits = [], shown = 0, detailsCache = null;
   const link = p => p.startsWith("PMC") ? `https://pmc.ncbi.nlm.nih.gov/articles/${p}/` : /^arxiv/i.test(p) ? `https://arxiv.org/abs/${p.slice(6)}` : "";
-  const tr = r => `<tr><td><a href="${link(r.paper_id)}">${r.title ? esc(r.title) : `<span class="dim">Title not shown here; open ${esc(r.paper_id)}</span>`}</a><div class="dim small">${esc(r.paper_id)}${r.doi ? ` · <a href="https://doi.org/${esc(r.doi)}">doi:${esc(r.doi)}</a>` : ""}</div></td><td>${esc(r.journal)}</td><td>${esc(r.field)}</td><td>${esc(r.checked)}</td><td>${esc(r.public_status)}</td></tr>`;
+  const statusCell = r => r.public_status.startsWith("Automated flag for review:")
+    ? `${esc(r.public_status)} <button type="button" class="flag-btn" data-pid="${esc(r.paper_id)}" aria-expanded="false">Inspect details</button>`
+    : esc(r.public_status);
+  const tr = r => `<tr data-pid="${esc(r.paper_id)}"><td><a href="${link(r.paper_id)}">${r.title ? esc(r.title) : `<span class="dim">Title not shown here; open ${esc(r.paper_id)}</span>`}</a><div class="dim small">${esc(r.paper_id)}${r.doi ? ` · <a href="https://doi.org/${esc(r.doi)}">doi:${esc(r.doi)}</a>` : ""}</div></td><td>${esc(r.journal)}</td><td>${esc(r.field)}</td><td>${esc(r.checked)}</td><td>${statusCell(r)}</td></tr>`;
   const load = y => cache[y] ??= fetch(`data/${y}.json`).then(r => r.json());
+  const loadDetails = () => detailsCache ??= fetch("data/flagged_details.json").then(r => r.json());
   const matchStatus = (r, st) => !st || (st === "flagged" ? r.public_status.startsWith("Automated flag for review:") : st === "clean" ? r.public_status === "No public finding" : r.public_status.startsWith("Not screened:"));
+  function renderDetails(pid, items) {
+    if (!items || !items.length) return `<div class="finding-card"><p class="dim">No detailed finding records stored for ${esc(pid)}.</p></div>`;
+    return items.map(f => {
+      const tier = f.tier === "T1" ? "Moderate / strong signal (T1)" : "Supporting signal (T2)";
+      const look = f.second_look ? `<div class="look-box"><b>AI second look: ${esc(LOOK[f.second_look.verdict] || f.second_look.verdict)}.</b> ${esc(f.second_look.reason || "")}${f.second_look.quote ? ` <q>${esc(f.second_look.quote)}</q>` : ""}</div>` : "";
+      const ev = Object.entries(f.evidence || {}).map(([k, v]) => `<span><b>${esc(k.replace(/_/g, " "))}:</b> ${esc(Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v)}</span>`).join("");
+      const q = f.quote ? `<blockquote class="finding-quote">${esc(f.quote)}</blockquote>` : "";
+      return `<div class="finding-card"><div class="finding-meta"><span class="tier-pill">${esc(tier)}</span> <b>${esc(f.location || "Paper")}</b> · <span class="dim">${esc((f.detector || "").replace(/_/g, " "))} ${esc(f.version || "")}</span></div>${f.claim ? `<p class="finding-claim">${esc(f.claim)}</p>` : ""}${look}${ev ? `<div class="finding-ev">${ev}</div>` : ""}${q}</div>`;
+    }).join("");
+  }
+  async function toggleDetail(btn) {
+    const pid = btn.dataset.pid, row = btn.closest("tr"), next = row.nextElementSibling;
+    if (next && next.classList.contains("detail-row") && next.dataset.pid === pid) {
+      next.remove(); btn.setAttribute("aria-expanded", "false"); btn.textContent = "Inspect details"; return;
+    }
+    btn.disabled = true; btn.textContent = "Loading…";
+    try {
+      const all = await loadDetails();
+      const dr = document.createElement("tr");
+      dr.className = "detail-row"; dr.dataset.pid = pid;
+      dr.innerHTML = `<td colspan="5">${renderDetails(pid, all[pid])}</td>`;
+      row.after(dr);
+      btn.setAttribute("aria-expanded", "true"); btn.textContent = "Hide details";
+    } finally { btn.disabled = false; }
+  }
+  rows.addEventListener("click", e => { const b = e.target.closest(".flag-btn"); if (b) toggleDetail(b); });
   async function run() {
     const y = $("#y").value, fd = $("#fd").value, st = $("#st").value, q = $("#q").value.trim().toLowerCase();
     $("#count").textContent = "Loading…";
@@ -331,12 +406,16 @@ CHECKED_JS = r"""(() => {
     hits = sets.flat().filter(r => (!fd || r.field === fd) && matchStatus(r, st) && (!q || `${r.title} ${r.journal} ${r.paper_id} ${r.doi} ${r.public_status}`.toLowerCase().includes(q)));
     shown = 0; rows.innerHTML = ""; more();
     $("#count").textContent = `${hits.length.toLocaleString()} papers`;
+    const want = new URLSearchParams(location.search).get("paper");
+    if (want) { const b = rows.querySelector(`.flag-btn[data-pid="${CSS.escape(want)}"]`); if (b) toggleDetail(b); }
   }
   function more() { rows.insertAdjacentHTML("beforeend", hits.slice(shown, shown + 200).map(tr).join("")); shown += 200; $("#more").hidden = shown >= hits.length; }
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 250); });
   $("#y").addEventListener("change", run); $("#fd").addEventListener("change", run); $("#st").addEventListener("change", run); $("#more").addEventListener("click", more);
-  const p = new URLSearchParams(location.search); if (p.get("q")) $("#q").value = p.get("q"); if (p.get("status")) $("#st").value = p.get("status");
-  $("#y").value = p.get("year") || (p.get("q") || p.get("status") ? "" : window.BUSIEST); run();
+  const p = new URLSearchParams(location.search);
+  if (p.get("paper")) { $("#q").value = p.get("paper"); } else if (p.get("q")) { $("#q").value = p.get("q"); }
+  if (p.get("status")) $("#st").value = p.get("status");
+  $("#y").value = p.get("year") || (p.get("q") || p.get("status") || p.get("paper") ? "" : window.BUSIEST); run();
 })();
 """
 
@@ -460,6 +539,17 @@ EXTRA_CSS = """
 .cols { columns: 4 160px; }
 .filters input { display: block; width: 100%; height: 38px; margin-top: 2px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 6px; background: #FAF8F3; font-size: 16px; }
 .foot { padding-top: 0; color: var(--ink2); font-size: 14px; }
+.flag-btn { display: inline-block; margin-left: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #1A6B6D; background: #EDF4F3; border: 1px solid #BCD5D3; border-radius: 999px; cursor: pointer; }
+.flag-btn:hover { background: #1A6B6D; color: #fff; }
+.detail-row td { background: #F7F4EC; padding: 12px 14px !important; border-bottom: 2px solid var(--line2); }
+.finding-card { background: #fff; border: 1px solid var(--line2); border-left: 3px solid #A46F1E; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.finding-card:last-child { margin-bottom: 0; }
+.finding-meta { font-size: 13px; margin-bottom: 4px; }
+.tier-pill { display: inline-block; padding: 1px 7px; font-size: 11px; font-weight: 600; border-radius: 999px; background: #F6EFE2; color: #8A5600; border: 1px solid #D8C3A0; margin-right: 4px; }
+.finding-claim { margin: 4px 0; font-size: 14px; }
+.look-box { margin: 6px 0; padding: 6px 9px; background: #FAF8F3; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.finding-ev { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); margin: 4px 0; }
+.finding-quote { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid var(--line2); background: #FAF8F3; font-size: 13px; color: var(--ink2); }
 @media (max-width: 700px) { .list thead { display: none; } .list tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); } .list td { display: block; padding: 1px 0 !important; border: 0 !important; } .list td:nth-child(n+2) { font-size: 14px; color: var(--ink2); } }
 """
 
@@ -467,7 +557,8 @@ EXTRA_CSS = """
 def build() -> dict:
     summary = json.loads((DOCS / "summary.json").read_text(encoding="utf-8"))
     rows = checked_rows()
-    paths = ["", "method.html"] + build_text_pages(summary, rows) + build_checks() + build_checked(rows)
+    details = flagged_details()
+    paths = ["", "method.html"] + build_text_pages(summary, rows) + build_checks() + build_checked(rows, details)
     dataset = {"@context": "https://schema.org", "@type": "Dataset", "name": "Research Integrity Screen India: results",
                "description": "Counts of automated integrity checks on open-access research papers with an Indian affiliation, the method, and the list of papers checked.",
                "url": URL, "isAccessibleForFree": True, "spatialCoverage": "India", "dateModified": TODAY,
