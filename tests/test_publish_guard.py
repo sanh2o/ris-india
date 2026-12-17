@@ -78,6 +78,15 @@ class TestPublishGuard(unittest.TestCase):
             readme.write_text(readme.read_text(encoding="utf-8") + "\nThis paper is a fake result.\n", encoding="utf-8")
             self.assertIn("S2", _rules_from(root))
 
+    def test_s3_diplomatic_automated_flag_passes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_clean_sandbox(Path(td))
+            (root / "data" / "public" / "checked.json").write_text(
+                json.dumps([{"paper_id": "PMC123", "doi": "10.1000/abc", "public_status": "Automated flag for review: number mismatch between abstract and results (Table 2)"}]),
+                encoding="utf-8",
+            )
+            self.assertEqual(_rules_from(root), set())
+
     def test_s3_planted_candidate_with_doi_fails(self):
         with tempfile.TemporaryDirectory() as td:
             root = _make_clean_sandbox(Path(td))

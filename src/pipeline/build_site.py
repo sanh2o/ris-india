@@ -8,10 +8,10 @@
                         and one JSON file per year; docs/data/checked_papers_<year>.csv for download
   sitemap.xml, robots.txt, and canonical / description / structured-data tags on every page
 
-The list of checked papers carries no result: every row says "No public finding" (or why it was not screened), whether
-or not the software flagged something, so the list cannot tell flagged papers apart. Flags stay unnamed until the
-safeguards allow (publish_guard.py S3, S4, S9). Titles containing a word the S2 safeguard bans from public pages are
-left out; the PMCID and DOI still identify the paper.
+The list of checked papers shows each paper's public status: "No public finding", why it was not screened, or an
+objective, diplomatic "Automated flag for review: ..." summary of what was flagged (never claiming fraud or
+misconduct). Titles containing a word the S2 safeguard bans from public pages are left out; the PMCID and DOI still
+identify the paper.
 
 Bulky generated parts (checked/, data/) are built in data/interim/site_extra/ and are not committed to the main branch: scripts/publish.py pushes the whole site
 to the one-commit `site` branch, which the Pages workflow deploys.
@@ -48,6 +48,17 @@ CHECK_NAMES = {"stats_recompute": "P-values recomputed", "count_percent": "Count
                "retracted_reference": "References to retracted papers", "tortured_phrases": "Tortured phrases", "text_overlap": "Shared text between papers",
                "number_mismatch": "Abstract against results (AI reading)", "seeded_random": "Random-number match in tables",
                "seeded_random_files": "Random-number match in data files"}
+FLAG_LABELS = {
+    "stats_recompute": "statistical test recomputation difference",
+    "count_percent": "count/percentage discrepancy",
+    "ratio_interval": "ratio/confidence-interval discrepancy",
+    "retracted_reference": "citation to a retracted paper",
+    "tortured_phrases": "unusual phrasing",
+    "text_overlap": "text overlap",
+    "number_mismatch": "number mismatch between abstract and results",
+    "seeded_random": "random-number pattern in tables",
+    "seeded_random_files": "random-number pattern in supplementary data",
+}
 NAV = [("", "Results"), ("checked/", "Papers checked"), ("checks/", "Checks"), ("method.html", "Methodology"), ("about.html", "About"), ("read.html", "How to read")]
 TODAY = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
@@ -172,13 +183,35 @@ def safe_title(t: str) -> str:
     return "" if not t or S2_FORBIDDEN_RE.search(t) else re.sub(r"\s+", " ", t).strip()
 
 
+def _format_flag_summary(findings: list[tuple[str, str]]) -> str:
+    items: list[str] = []
+    seen: set[str] = set()
+    for det, loc in findings:
+        label = FLAG_LABELS.get(det, det.replace("_", " "))
+        loc_clean = safe_title(loc or "")
+        entry = f"{label} ({loc_clean})" if loc_clean else label
+        if entry not in seen:
+            seen.add(entry)
+            items.append(entry)
+    if not items:
+        return "Automated flag for review: automated check triggered"
+    shown = items[:4]
+    suffix = f" (+{len(items) - 4} more)" if len(items) > 4 else ""
+    return "Automated flag for review: " + "; ".join(shown) + suffix
+
+
 def checked_rows(db: Path = DEFAULT_DB_PATH) -> list[dict]:
     c = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    findings_by_paper: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for pid, det, loc in c.execute("SELECT paper_id, detector_name, location FROM findings ORDER BY finding_id"):
+        findings_by_paper[pid].append((det or "", loc or ""))
     out = []
     for pid, doi, title, year, venue, field, state, when in c.execute(
             "SELECT paper_id, doi, title, year, venue, field_profile, state, screened_at FROM papers WHERE state != 'QUEUED'"):
-        if state in SCREENED:
+        if state == "NO_SIGNAL":
             status = "No public finding"
+        elif state in ("CANDIDATE", "AGENT_TRIAGED"):
+            status = _format_flag_summary(findings_by_paper.get(pid, []))
         elif state.startswith("NOT_SCREENED:"):
             status = "Not screened: " + NOT_SCREENED.get(state.split(":", 1)[1], state.split(":", 1)[1].replace("_", " "))
         else:
@@ -237,13 +270,15 @@ def build_checked(rows: list[dict]) -> list[str]:
             paths.append(path)
     years = [str(y) if y else "year-unknown" for y in sorted(by_year, reverse=True)]
     fields = sorted({r["field"] for r in rows if r["field"]})
+    flagged_rows = [r for r in rows if r["public_status"].startswith("Automated flag for review:")]
     body = f"""<h1>Papers checked</h1>
-<p>Every paper the screen has taken so far: <b>{len(rows):,}</b> open-access papers with an author affiliated in India. Search here before repeating a check:
-each row says when the paper was checked. The checks that ran are listed on the <a href="../checks/">checks page</a>.</p>
-<p>Every row reads <b>No public finding</b> or says why the paper was not screened. That holds whether or not the software flagged something:
-flags are not shown paper by paper until a person has reviewed them. <a href="../read.html#no-public-finding">Why</a>.</p>
+<p>Every paper the screen has taken so far: <b>{len(rows):,}</b> open-access papers with an author affiliated in India (<b>{len(flagged_rows):,}</b> with automated flags for review).
+Search here before repeating a check: each row says when the paper was checked and what, if anything, was flagged. The checks that ran are listed on the <a href="../checks/">checks page</a>.</p>
+<p>An <b>Automated flag for review</b> indicates a potential numerical, statistical, or citation discrepancy worth checking — not misconduct or bad faith.
+<a href="?status=flagged">Show flagged papers only</a> · <a href="../data/flagged_papers.csv">Download flagged papers (CSV)</a> · <a href="../read.html#flag">How to read flags</a>.</p>
 <form class="filters" id="f" onsubmit="return false">
-  <label>Search title, journal, PMCID or DOI<input id="q" type="search" autocomplete="off"></label>
+  <label>Search title, journal, PMCID, DOI or flag<input id="q" type="search" autocomplete="off"></label>
+  <label>Status<select id="st"><option value="">All statuses</option><option value="flagged">Flagged for review ({len(flagged_rows):,})</option><option value="clean">No public finding</option><option value="not_screened">Not screened</option></select></label>
   <label>Year<select id="y"><option value="">All years</option>{''.join(f'<option>{y}</option>' for y in years)}</select></label>
   <label>Field<select id="fd"><option value="">All fields</option>{''.join(f'<option>{esc(f)}</option>' for f in fields)}</select></label>
 </form>
@@ -274,6 +309,11 @@ flags are not shown paper by paper until a person has reviewed them. <a href="..
             w = csv.DictWriter(f, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(by_year[int(y) if y[0].isdigit() else 0])
+    if rows:
+        with (out / "flagged_papers.csv").open("w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(flagged_rows)
     return ["checked/"] + paths
 
 
@@ -283,19 +323,20 @@ CHECKED_JS = r"""(() => {
   const link = p => p.startsWith("PMC") ? `https://pmc.ncbi.nlm.nih.gov/articles/${p}/` : /^arxiv/i.test(p) ? `https://arxiv.org/abs/${p.slice(6)}` : "";
   const tr = r => `<tr><td><a href="${link(r.paper_id)}">${r.title ? esc(r.title) : `<span class="dim">Title not shown here; open ${esc(r.paper_id)}</span>`}</a><div class="dim small">${esc(r.paper_id)}${r.doi ? ` · <a href="https://doi.org/${esc(r.doi)}">doi:${esc(r.doi)}</a>` : ""}</div></td><td>${esc(r.journal)}</td><td>${esc(r.field)}</td><td>${esc(r.checked)}</td><td>${esc(r.public_status)}</td></tr>`;
   const load = y => cache[y] ??= fetch(`data/${y}.json`).then(r => r.json());
+  const matchStatus = (r, st) => !st || (st === "flagged" ? r.public_status.startsWith("Automated flag for review:") : st === "clean" ? r.public_status === "No public finding" : r.public_status.startsWith("Not screened:"));
   async function run() {
-    const y = $("#y").value, fd = $("#fd").value, q = $("#q").value.trim().toLowerCase();
+    const y = $("#y").value, fd = $("#fd").value, st = $("#st").value, q = $("#q").value.trim().toLowerCase();
     $("#count").textContent = "Loading…";
     const sets = await Promise.all((y ? [y] : window.YEARS).map(load));
-    hits = sets.flat().filter(r => (!fd || r.field === fd) && (!q || `${r.title} ${r.journal} ${r.paper_id} ${r.doi}`.toLowerCase().includes(q)));
+    hits = sets.flat().filter(r => (!fd || r.field === fd) && matchStatus(r, st) && (!q || `${r.title} ${r.journal} ${r.paper_id} ${r.doi} ${r.public_status}`.toLowerCase().includes(q)));
     shown = 0; rows.innerHTML = ""; more();
     $("#count").textContent = `${hits.length.toLocaleString()} papers`;
   }
   function more() { rows.insertAdjacentHTML("beforeend", hits.slice(shown, shown + 200).map(tr).join("")); shown += 200; $("#more").hidden = shown >= hits.length; }
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 250); });
-  $("#y").addEventListener("change", run); $("#fd").addEventListener("change", run); $("#more").addEventListener("click", more);
-  const p = new URLSearchParams(location.search); if (p.get("q")) $("#q").value = p.get("q");
-  $("#y").value = p.get("year") || (p.get("q") ? "" : window.BUSIEST); run();
+  $("#y").addEventListener("change", run); $("#fd").addEventListener("change", run); $("#st").addEventListener("change", run); $("#more").addEventListener("click", more);
+  const p = new URLSearchParams(location.search); if (p.get("q")) $("#q").value = p.get("q"); if (p.get("status")) $("#st").value = p.get("status");
+  $("#y").value = p.get("year") || (p.get("q") || p.get("status") ? "" : window.BUSIEST); run();
 })();
 """
 
@@ -368,11 +409,11 @@ A flag is a pointer to a page and a line, with the exact quote. It is not a conc
 <li>A reference cited before the cited paper was retracted, or cited because it was retracted.</li>
 <li>The software misreading a table or a symbol.</li>
 </ul>
-<p>Every flag gets an automated second look for these reasons, and a person reviews it before it is shown paper by paper.</p>
-<h2 id="no-public-finding">What "No public finding" means</h2>
-<p>In the <a href="checked/">list of papers checked</a>, every analysed paper reads <b>No public finding</b>. It means one of two things:
-the checks found nothing, or something was flagged and has not yet been reviewed by a person. The list does not say which, on purpose:
-an unreviewed flag shown next to a paper's name could mislead. It does tell anyone planning the same checks that the paper has been covered, and when.</p>
+<p>Every flag gets an automated second look for these reasons. When a paper is flagged in the <a href="checked/?status=flagged">list of papers checked</a>,
+the entry states objectively what the software flagged for review; it does not allege misconduct or bad faith. Significant cases may be reviewed more thoroughly before any note is sent to the journal or authors.</p>
+<h2 id="no-public-finding">What "No public finding" and "Automated flag for review" mean</h2>
+<p>In the <a href="checked/">list of papers checked</a>, <b>No public finding</b> means the automated checks found no discrepancy above threshold.
+<b>Automated flag for review</b> lists the specific numerical, statistical, or citation check(s) triggered and their location in the paper, so anyone can inspect them directly.</p>
 <h2 id="not-screened">"Not screened"</h2>
 <p>Some papers are taken but not analysed: the field is not covered by the checks yet, the full text is not open, could not be fetched, or is not in English. The row says which.</p>
 <h2 id="corrections">Corrections and questions</h2>

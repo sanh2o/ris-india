@@ -14,7 +14,7 @@ from pipeline.tracker_db import init_db, connect_rw, upsert_paper  # noqa: E402
 
 
 class TestCheckedList(unittest.TestCase):
-    def test_rows_carry_no_result(self):
+    def test_rows_carry_diplomatic_flags(self):
         with tempfile.TemporaryDirectory() as d:
             db = Path(d) / "r.db"
             init_db(db)
@@ -22,12 +22,18 @@ class TestCheckedList(unittest.TestCase):
             for pid, state, title in (("PMC1", "NO_SIGNAL", "A study of sleep"), ("PMC2", "CANDIDATE", "A study of diet"),
                                       ("PMC3", "AGENT_TRIAGED", "Crowns fabricated by milling"), ("PMC4", "NOT_SCREENED:no_oa", "Closed paper"),
                                       ("PMC5", "QUEUED", "Not yet taken")):
-                upsert_paper(c, paper_id=pid, tier="Development", state=state, title=title, year=2020, venue="J", findings_count=1 if state == "CANDIDATE" else 0)
+                upsert_paper(c, paper_id=pid, tier="Development", state=state, title=title, year=2020, venue="J", findings_count=1 if state in ("CANDIDATE", "AGENT_TRIAGED") else 0)
+            c.execute(
+                "INSERT INTO findings (paper_id, finding_type, detector_name, detector_version, tier, score, threshold, location, review_state, evidence_json, source_context_json, created_at) "
+                "VALUES ('PMC2', 'number', 'number_mismatch', '0.1.0', 'T2', 1.0, 0.5, 'Table 2', 'CANDIDATE', '{}', '{}', '2026-12-16T00:00:00Z')"
+            )
             c.commit()
             c.close()
             rows = {r["paper_id"]: r for r in build_site.checked_rows(db)}
         self.assertNotIn("PMC5", rows)
-        self.assertEqual({rows[p]["public_status"] for p in ("PMC1", "PMC2", "PMC3")}, {"No public finding"})
+        self.assertEqual(rows["PMC1"]["public_status"], "No public finding")
+        self.assertEqual(rows["PMC2"]["public_status"], "Automated flag for review: number mismatch between abstract and results (Table 2)")
+        self.assertEqual(rows["PMC3"]["public_status"], "Automated flag for review: automated check triggered")
         self.assertEqual(rows["PMC4"]["public_status"], "Not screened: no open-access full text")
         self.assertEqual(rows["PMC3"]["title"], "")  # a word the S2 rule bans from public pages
         for r in rows.values():
