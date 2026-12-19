@@ -1,64 +1,64 @@
 {
-  "updated_utc": "2026-12-19T11:38:14Z",
+  "updated_utc": "2026-12-19T17:35:14Z",
   "frame": 242564,
-  "collected": 192930,
-  "screened": 176513,
-  "flagged": 4471,
-  "standing": 4296,
-  "nothing_flagged": 172042,
-  "not_checked": 15664,
+  "collected": 198930,
+  "screened": 181434,
+  "flagged": 4545,
+  "standing": 4363,
+  "nothing_flagged": 176889,
+  "not_checked": 16715,
   "second_look": {
-    "holds": 1542,
+    "holds": 1609,
     "unclear": 149,
-    "explained": 54,
-    "misread": 178,
-    "waiting": 3845
+    "explained": 56,
+    "misread": 184,
+    "waiting": 3866
   },
   "checks": [
     {
       "name": "stats_recompute",
-      "flagged": 154,
-      "checked": 176513
+      "flagged": 157,
+      "checked": 181434
     },
     {
       "name": "count_percent",
-      "flagged": 1025,
-      "checked": 176513
+      "flagged": 1059,
+      "checked": 181434
     },
     {
       "name": "ratio_interval",
-      "flagged": 312,
-      "checked": 176513
+      "flagged": 315,
+      "checked": 181434
     },
     {
       "name": "retracted_reference",
-      "flagged": 1344,
-      "checked": 176513
+      "flagged": 1370,
+      "checked": 181434
     },
     {
       "name": "tortured_phrases",
       "flagged": 14,
-      "checked": 176513
+      "checked": 181434
     },
     {
       "name": "seeded_random",
       "flagged": 2,
-      "checked": 176513
+      "checked": 181434
     },
     {
       "name": "text_overlap",
-      "flagged": 54,
-      "checked": 176513
+      "flagged": 55,
+      "checked": 181434
     },
     {
       "name": "seeded_random_files",
       "flagged": 1,
-      "checked": 173414
+      "checked": 181174
     },
     {
       "name": "number_mismatch",
-      "flagged": 1614,
-      "checked": 100175
+      "flagged": 1623,
+      "checked": 101119
     }
   ],
   "person_reviewed": 0
