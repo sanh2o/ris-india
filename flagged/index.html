@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flagged papers | Research Integrity Screen India</title>
+  <meta name="description" content="Papers with an automated flag for review, each opening at the passage that was flagged. No flag is confirmed until a person reviews it.">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/flagged/">
+  <meta property="og:title" content="Flagged papers | Research Integrity Screen India">
+  <meta property="og:description" content="Papers with an automated flag for review, each opening at the passage that was flagged. No flag is confirmed until a person reviews it.">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/flagged/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand">
+      <h1>Research Integrity Screen <span>India</span></h1>
+      <p id="sub">Loading…</p>
+    </div>
+    <label class="search"><span class="sr">Search everything</span><input id="q" type="search" placeholder="Search titles, DOIs, PMC numbers, what was flagged…" autocomplete="off"></label>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/" aria-current="page">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+
+  <div id="bar">
+    <div id="views" role="group" aria-label="Who found the issue"></div>
+    <strong id="count" aria-live="polite"></strong>
+    <div id="degrees" role="group" aria-label="Filter by severity"></div>
+    <button id="scale-btn" type="button" aria-haspopup="true">What do these mean?</button>
+    <div id="chips"></div>
+    <div class="tools">
+      <button id="cols-btn" type="button" aria-haspopup="true">Columns</button>
+      <a id="csv" href="../data/flagged_papers.csv">Export CSV</a>
+    </div>
+  </div>
+
+  <main id="grid" tabindex="-1" aria-label="Issues table">
+    <table>
+      <colgroup id="cg"></colgroup>
+      <thead><tr id="heads"></tr><tr id="filters"></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" hidden></p>
+  </main>
+
+  <div id="pop" role="dialog" hidden></div>
+
+  <section id="reader" role="dialog" aria-modal="true" aria-labelledby="r-title" hidden>
+    <header>
+      <button id="r-close" type="button">← Table</button>
+      <h2 id="r-title"></h2>
+      <div class="step"><button id="r-prev" type="button" aria-label="Previous row">↑ Previous</button><button id="r-next" type="button" aria-label="Next row">↓ Next</button></div>
+    </header>
+    <div class="panes">
+      <aside id="r-issue"></aside>
+      <article id="r-text" tabindex="0" aria-label="Paper text"></article>
+    </div>
+  </section>
+  <script src="static-api.js"></script>
+  <script src="explorer.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Figure reuse | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Figure reuse: Finds the same photograph shown twice in one paper&#x27;s figures. Figures are cut into panels along blank gutters; photographic">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/figure_reuse.html">
+  <meta property="og:title" content="Figure reuse | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Figure reuse: Finds the same photograph shown twice in one paper&#x27;s figures. Figures are cut into panels along blank gutters; photographic">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/figure_reuse.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Figure reuse</h1>
+<p class="dim">Check <code>figure_reuse</code>, version 0.1.0. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/figure_reuse">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development, pass 2 level 5. Results are private (<code>~/risdata/assets/figures.db</code>). Not approved for the preregistered sample, and not shown on the dashboard or the public site.<br><b>Signal tier:</b> T1 (proposed)</p>
+<h3>What it does</h3>
+<p>Finds the same photograph shown twice in one paper&#x27;s figures. Figures are cut into panels along blank gutters; photographic<br>panels are compared in pairs and with themselves, as they are and mirrored, at any rotation (OpenCV SIFT features, one<br>rotation/shift/scale by RANSAC, then pixel agreement of at least 0.94 over the matched region). Local only.</p>
+<p>It says a region repeats, not why. Kept but not flagged: enlargements, merged channels, schematics and maps, image-processing<br>papers, captions that mention reuse, and smooth regions (mostly drawings, but also some X-rays and blots).</p>
+<h3>Measured performance (2026-12-17)</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody><tr><td>1,000 unseen papers (archive 60), final settings</td><td>11 flagged; Claude looked at each: 9 show a repeated image, 2 do not (a bar&#x27;s fill pattern, a window title bar)</td></tr><tr><td>Of those 9</td><td>most have an ordinary reason (time lapse, annotated copy, colour channels, a profile chart); about 3 need a person</td></tr><tr><td>Archive 1 (partly used for tuning)</td><td>8 of 1,000 flagged</td></tr><tr><td>Planted copies, one panel from each of 74 papers (about 11 are drawings, not photographs)</td><td>61 of 74 matched; only about 29 of 74 have enough grain to be flagged, the rest are set apart as &quot;smooth&quot;</td></tr><tr><td>Planted: mirrored / turned / resized to 90% / half shared / side by side in one panel</td><td>62 of 74 / 62 of 74 / 62 of 70 / 55 of 69 / 57 of 74 matched</td></tr><tr><td>Papers retracted for image duplication whose figures are still available</td><td>0 of 5 found. The notices do not say which image was duplicated or from where</td></tr></tbody></table></div>
+<p>No person has reviewed any of these.</p>
+<h3>Limits</h3>
+<p>One paper at a time: an image reused from another paper is not found. Misses low-texture blots and gels, panels under 72 pixels,<br>and charts. A mirrored match can be the other side of the same plate, and before/after pictures of one subject can look alike;<br>such matches carry a note in <code>rule_out</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-19</p></footer>
+</body>
+</html>

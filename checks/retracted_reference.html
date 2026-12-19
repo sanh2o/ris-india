@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>References to retracted papers | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="References to retracted papers: Find references to papers that had already been retracted well before this paper was published.">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/retracted_reference.html">
+  <meta property="og:title" content="References to retracted papers | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="References to retracted papers: Find references to papers that had already been retracted well before this paper was published.">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/retracted_reference.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>References to retracted papers</h1>
+<p class="dim">Check <code>retracted_reference</code>, version 0.2.0. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/retracted_reference">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development. Not approved for the preregistered sample (Gate G1 needs a person to accept this card and freeze the threshold).<br><b>Signal tier:</b> T2</p>
+<h3>What it does</h3>
+<p>Find references to papers that had already been retracted well before this paper was published.</p>
+<h3>Measured performance</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Flagged</th></tr></thead><tbody><tr><td>Papers that already carry a published notice</td><td>20 of 1,121 (1.8%)</td></tr><tr><td>Development corpus, papers flagged so far</td><td>108 of 10,381 (1.0%)</td></tr></tbody></table></div>
+<p>At 50,000 papers this rate would flag about 520. How many of those are real errors is unknown until people review a sample.</p>
+<h3>Limits</h3>
+<p>Citing a retracted paper can be legitimate, for example in a review of retractions. Needs a DOI in the reference. Retractions less than a year before publication are ignored. No planted test: the match is an exact DOI lookup.</p>
+<p>Regenerate with <code>python3 src/pipeline/validate_detectors.py</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-19</p></footer>
+</body>
+</html>
