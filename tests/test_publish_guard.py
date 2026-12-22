@@ -78,6 +78,61 @@ class TestPublishGuard(unittest.TestCase):
             readme.write_text(readme.read_text(encoding="utf-8") + "\nThis paper is a fake result.\n", encoding="utf-8")
             self.assertIn("S2", _rules_from(root))
 
+    def test_s2_checked_index_unflagged_journal_passes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_clean_sandbox(Path(td))
+            (root / "docs" / "checked" / "data").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "checked" / "2020").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "data").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "checked" / "data" / "2020.json").write_text(
+                json.dumps([{
+                    "paper_id": "PMC7508510",
+                    "doi": "10.1016/s1361-3723(20)30098-1",
+                    "title": "Why is phishing still successful?",
+                    "year": 2020,
+                    "journal": "Computer Fraud & Security",
+                    "field": "computer science",
+                    "checked": "2026-12-21",
+                    "public_status": "No public finding",
+                }]),
+                encoding="utf-8",
+            )
+            (root / "docs" / "data" / "checked_papers_2020.csv").write_text(
+                "paper_id,doi,title,year,journal,field,checked,public_status\n"
+                "PMC7508510,10.1016/s1361-3723(20)30098-1,Why is phishing still successful?,2020,Computer Fraud & Security,computer science,2026-12-21,No public finding\n",
+                encoding="utf-8",
+            )
+            (root / "docs" / "checked" / "2020" / "9.html").write_text(
+                '<html><body><table><tbody><tr><td><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7508510/">Why is phishing still successful?</a>'
+                '<div class="dim small">PMC7508510</div></td><td>Computer Fraud &amp; Security</td>'
+                '<td>computer science</td><td>2026-12-21</td><td>No public finding</td></tr></tbody></table></body></html>',
+                encoding="utf-8",
+            )
+            self.assertNotIn("S2", _rules_from(root))
+
+    def test_s2_checked_index_status_or_flagged_still_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_clean_sandbox(Path(td))
+            (root / "docs" / "checked" / "data").mkdir(parents=True, exist_ok=True)
+            (root / "docs" / "checked" / "data" / "2020.json").write_text(
+                json.dumps([{
+                    "paper_id": "PMC999",
+                    "doi": "10.1000/bad",
+                    "title": "Sample study",
+                    "year": 2020,
+                    "journal": "Computer Fraud & Security",
+                    "field": "computer science",
+                    "checked": "2026-12-21",
+                    "public_status": "Automated flag for review: possible fraud",
+                }]),
+                encoding="utf-8",
+            )
+            self.assertIn("S2", _rules_from(root))
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_clean_sandbox(Path(td))
+            (root / "docs" / "index.html").write_text("<p>Computer Fraud &amp; Security</p>", encoding="utf-8")
+            self.assertIn("S2", _rules_from(root))
+
     def test_s3_diplomatic_automated_flag_passes(self):
         with tempfile.TemporaryDirectory() as td:
             root = _make_clean_sandbox(Path(td))

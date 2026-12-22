@@ -210,8 +210,61 @@ def check_s1_no_author_units(root: Path) -> list[Violation]:
     return violations
 
 
+_CHECKED_JSON_RE = re.compile(r"^docs/checked/data/\d{4}\.json$")
+_CHECKED_CSV_RE = re.compile(r"^docs/data/checked_papers_\d{4}\.csv$")
+_CHECKED_HTML_RE = re.compile(r"^docs/checked/\d{4}/\d+\.html$")
+_CHECKED_UNFLAGGED_CELL_RE = re.compile(
+    r"^(<td><a href=\"[^\"]*\">)[^<]*(</a><div class=\"dim small\">(?:(?!</div>).)*</div></td><td>)[^<]*(</td><td>[^<]*</td><td>[^<]*</td><td>No public finding</td></tr>)",
+    re.S,
+)
+
+
+def _strip_unflagged_bib_fields(rel_path: str, p: Path, text: str) -> str:
+    """For checked-paper index files only, exclude verbatim title/journal of 'No public finding' rows from S2."""
+    if _CHECKED_JSON_RE.match(rel_path):
+        try:
+            rows = json.loads(text)
+        except Exception:
+            return text
+        if isinstance(rows, list):
+            cleaned = []
+            for row in rows:
+                if isinstance(row, dict) and row.get("public_status") == "No public finding":
+                    row = {k: v for k, v in row.items() if k not in ("title", "journal")}
+                cleaned.append(row)
+            return json.dumps(cleaned, ensure_ascii=False)
+    elif _CHECKED_CSV_RE.match(rel_path):
+        try:
+            with p.open("r", encoding="utf-8", errors="ignore", newline="") as fh:
+                reader = csv.DictReader(fh)
+                out_lines = []
+                for row in reader:
+                    if row.get("public_status") == "No public finding":
+                        row = {k: v for k, v in row.items() if k not in ("title", "journal")}
+                    out_lines.append(",".join(str(v or "") for v in row.values()))
+                return "\n".join(out_lines)
+        except Exception:
+            return text
+    elif _CHECKED_HTML_RE.match(rel_path):
+        parts = text.split("<tr>")
+        if len(parts) <= 1:
+            return text
+        for i in range(1, len(parts)):
+            if "<td>No public finding</td></tr>" in parts[i]:
+                parts[i] = _CHECKED_UNFLAGGED_CELL_RE.sub(r"\1\2\3", parts[i], count=1)
+        return "<tr>".join(parts)
+    return text
+
+
 def check_s2_evidence_not_intent(root: Path) -> list[Violation]:
-    """S2: Ban intent/accusatory terms in public outputs except README S2 rule explanation."""
+    """S2: Ban intent/accusatory terms in public outputs except README S2 rule explanation.
+
+    In checked-paper bibliography index files (docs/checked/data/<year>.json,
+    docs/data/checked_papers_<year>.csv, docs/checked/<year>/<n>.html), verbatim
+    paper titles and journal names on unflagged ('No public finding') rows are excluded
+    so real journal names such as 'Computer Fraud & Security' do not trip S2. All
+    RIS-India prose, status labels, flagged rows, and other public files remain strictly checked.
+    """
     violations: list[Violation] = []
     targets: list[Path] = []
     for name in ("README.md", "PROJECT_SUMMARY.md"):
@@ -221,21 +274,24 @@ def check_s2_evidence_not_intent(root: Path) -> list[Violation]:
     targets.extend(_iter_files(_iter_public_dirs(root), {".md", ".txt", ".json", ".jsonl", ".csv", ".html", ".htm", ".js"}))
 
     for p in targets:
+        rel_path = _rel(p, root)
         text = p.read_text(encoding="utf-8", errors="ignore")
+        if _CHECKED_JSON_RE.match(rel_path) or _CHECKED_CSV_RE.match(rel_path) or _CHECKED_HTML_RE.match(rel_path):
+            text = _strip_unflagged_bib_fields(rel_path, p, text)
         lines = text.splitlines()
         allow_range: tuple[int, int] | None = None
 
         if S2_START in text or S2_END in text:
             if p.name != "README.md" or p.parent != root:
-                violations.append(Violation("S2", _rel(p, root), "S2 allowlist marker is only permitted in README.md"))
+                violations.append(Violation("S2", rel_path, "S2 allowlist marker is only permitted in README.md"))
             else:
                 starts = [i for i, ln in enumerate(lines) if S2_START in ln]
                 ends = [i for i, ln in enumerate(lines) if S2_END in ln]
                 if len(starts) != 1 or len(ends) != 1 or ends[0] <= starts[0]:
-                    violations.append(Violation("S2", _rel(p, root), "Malformed S2 allowlist block in README.md"))
+                    violations.append(Violation("S2", rel_path, "Malformed S2 allowlist block in README.md"))
                 elif (ends[0] - starts[0] - 1) > S2_MAX_ALLOWLIST_LINES:
                     violations.append(
-                        Violation("S2", _rel(p, root), f"S2 allowlist block exceeds {S2_MAX_ALLOWLIST_LINES} lines")
+                        Violation("S2", rel_path, f"S2 allowlist block exceeds {S2_MAX_ALLOWLIST_LINES} lines")
                     )
                 else:
                     allow_range = (starts[0], ends[0])
@@ -246,7 +302,7 @@ def check_s2_evidence_not_intent(root: Path) -> list[Violation]:
             m = S2_FORBIDDEN_RE.search(line)
             if m:
                 violations.append(
-                    Violation("S2", _rel(p, root), f"Forbidden intent/accusatory word '{m.group(0)}' at line {idx + 1}")
+                    Violation("S2", rel_path, f"Forbidden intent/accusatory word '{m.group(0)}' at line {idx + 1}")
                 )
     return violations
 
