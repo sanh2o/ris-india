@@ -152,7 +152,7 @@ def catch_up(archives: int = 1, remote: str = assets.REMOTE) -> None:
     names = [r[0] for r in db.execute("SELECT name FROM packs WHERE state='uploaded' ORDER BY name")]
     work = assets.ASSET_DIR / "pass2_work"
     for name in names:
-        if archives <= 0:
+        if archives <= 0 or capacity.paused():
             break
         pids = [r[0] for r in db.execute("SELECT pid FROM papers WHERE pack = ?", (name,))]
         if not due(pids):

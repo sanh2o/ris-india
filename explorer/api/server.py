@@ -296,7 +296,7 @@ class ExplorerContext:
                 "governance": gov,
                 "budget": budget,
                 "disk_free_gb": disk_free_gb,
-                "disk_floor_gb": 100.0,
+                "disk_floor_gb": 50.0,
                 "rw_summary": {
                     "total_global_records": rw.get("total_global_records", 0),
                     "total_india_records": rw_in,

@@ -52,7 +52,7 @@ TIER = "Development"
 FETCH = 160  # papers taken through the steps together
 WORKERS = max(1, (os.cpu_count() or 2) - 4)  # leaves cores for everything else this machine runs
 AI_CALLS = 32  # OpenRouter requests side by side
-DISK_FLOOR_GB = 100  # ANTI_BLOAT.md
+DISK_FLOOR_GB = 50  # ANTI_BLOAT.md
 LOCAL = (stats_recompute, count_percent, ratio_interval, retracted_reference, tortured_phrases, *((seeded_random,) if find_spec("numpy") else ()))
 AI_PAPER_USD = 0.0003  # measured average for the abstract check, rounded up
 AI_PICK_USD = AI_PAPER_USD * 0.2  # per paper chosen: only about 16% need a call (the rest have no numbers to compare, or all match); the budget still stops at its cap
@@ -324,6 +324,12 @@ def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = P
         ahead: deque = deque()
         seen = 0
         for n, part in enumerate(parts):
+            if capacity.paused():  # nothing is recorded for the rest, so the next run takes it
+                for f in (*ahead, *pages):
+                    f.cancel()
+                todo, extra = todo[:seen], []
+                print(f"Paused after {seen} papers", flush=True)
+                break
             while len(ahead) < 6 and n + len(ahead) < len(parts):
                 ahead.append(pmc.submit(collect, parts[n + len(ahead)]))
             seen += len(part)
@@ -347,6 +353,11 @@ def run(papers: int, ai_usd: float, db: Path = DEFAULT_DB_PATH, prints: Path = P
         group: list[str] = []
         refused = 0
         for n, (m, page) in enumerate(zip(extra, pages), 1):
+            if capacity.paused():
+                for f in pages:
+                    f.cancel()
+                extra = extra[:n - 1]
+                break
             try:
                 page.result()
                 group.append(m["id"])

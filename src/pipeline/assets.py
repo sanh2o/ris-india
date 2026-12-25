@@ -49,6 +49,7 @@ MAIN_DIR = Path(__file__).resolve().parents[2]
 if str(MAIN_DIR / "src") not in sys.path:
     sys.path.insert(0, str(MAIN_DIR / "src"))
 
+from pipeline import capacity  # noqa: E402
 from pipeline.paper_text import BULK_URL, XLINK_HREF, _bulk_get, clean, node_text, split_sentences  # noqa: E402
 
 ASSET_DIR = Path(os.environ.get("RIS_ASSETS", str(Path.home() / "risdata" / "assets")))
@@ -56,7 +57,7 @@ REMOTE = os.environ.get("RIS_ASSETS_REMOTE", "gdrive:ris-india-corpus")
 BWLIMIT = os.environ.get("RIS_ASSETS_BWLIMIT", "10M")
 PACK_SIZE = 1000
 MAX_FILE = 50 * 1024 * 1024
-DISK_FLOOR = 110 * 1024**3  # the project floor is 100 GB; stop 10 GB above it
+DISK_FLOOR = 50 * 1024**3  # the server-wide floor
 SKIP_EXT = {"mp4", "avi", "mov", "wmv", "mpg", "mpeg", "m4v", "flv", "webm", "mkv", "3gp", "mp3", "wav", "m4a", "ogg", "aac", "wma"}
 IMAGE_EXT = {"jpg", "jpeg", "png", "gif", "tif", "tiff", "bmp", "webp", "eps", "svg"}
 SNIPPET = 600
@@ -460,7 +461,7 @@ def fetch_many(pids: list[str], db: sqlite3.Connection, workers: int = 12, deadl
     rows: list[dict[str, Any]] = []
 
     def one(pid: str) -> dict[str, Any]:
-        if time.time() > deadline or not disk_ok():
+        if time.time() > deadline or not disk_ok() or capacity.paused():
             return {"pid": pid, "state": "later"}
         try:
             return fetch_paper(pid, stage / pid)
@@ -492,7 +493,7 @@ def run(papers: int, minutes: float, remote: str = REMOTE, upload_too: bool = Tr
     if upload_too:
         upload(db, remote)  # anything left over from an interrupted run
     left = papers
-    while left > 0 and time.time() < deadline and disk_ok():
+    while left > 0 and time.time() < deadline and disk_ok() and not capacity.paused():
         pids = wanted(min(left, PACK_SIZE))
         if not pids:
             break

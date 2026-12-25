@@ -1,9 +1,33 @@
 """Bound development batches by spare CPU, memory and downstream storage."""
 from pathlib import Path
 import os
+import shlex
 import shutil
 import sqlite3
+import subprocess
 import sys
+import threading
+import time
+
+
+_pause = {"at": float("-inf"), "on": False}
+_pause_lock = threading.Lock()
+
+
+def paused():
+    """True while the machine's owner wants this job to step aside. RIS_PAUSE_CHECK is a command that exits 1 then;
+    asked at most every 20 seconds. Unset, or failing in any other way, means carry on."""
+    command = os.environ.get('RIS_PAUSE_CHECK')
+    if not command:
+        return False
+    with _pause_lock:
+        if time.monotonic() - _pause["at"] > 20:
+            try:
+                _pause["on"] = subprocess.run(shlex.split(command), stdout=subprocess.DEVNULL, timeout=15).returncode == 1
+            except (OSError, subprocess.SubprocessError):
+                _pause["on"] = False
+            _pause["at"] = time.monotonic()
+        return _pause["on"]
 
 
 def room():
@@ -35,11 +59,11 @@ def archive_lag(main, assets):
 
 
 def tranche(free_gib, lag, load, memory):
-    if free_gib <= 110 or lag >= 8000 or memory < 6:
+    if free_gib <= 50 or lag >= 8000 or memory < 6:
         return 0
-    if free_gib < 120 or lag >= 4000:
+    if free_gib < 60 or lag >= 4000:
         return 2000
-    if free_gib >= 130 and lag < 1000 and load < 6 and memory >= 24:
+    if free_gib >= 70 and lag < 1000 and load < 6 and memory >= 24:
         return 6000
     return 4000
 

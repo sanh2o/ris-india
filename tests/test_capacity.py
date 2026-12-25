@@ -14,10 +14,10 @@ class TestCapacity(unittest.TestCase):
         self.assertEqual(capacity.tranche(150, 999, 1, 40), 6000)
         self.assertEqual(capacity.tranche(150, 1000, 1, 40), 4000)
         self.assertEqual(capacity.tranche(150, 0, 15, 40), 4000)
-        self.assertEqual(capacity.tranche(119, 0, 1, 40), 2000)
+        self.assertEqual(capacity.tranche(59, 0, 1, 40), 2000)
         self.assertEqual(capacity.tranche(150, 4100, 1, 40), 2000)
         self.assertEqual(capacity.tranche(150, 8000, 1, 40), 0)
-        self.assertEqual(capacity.tranche(110, 0, 1, 40), 0)
+        self.assertEqual(capacity.tranche(50, 0, 1, 40), 0)
         self.assertEqual(capacity.tranche(150, 0, 1, 5), 0)
 
     def test_workers(self):
