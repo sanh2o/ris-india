@@ -1,18 +1,18 @@
 {
-  "updated_utc": "2026-12-25T05:36:04Z",
+  "updated_utc": "2026-12-25T11:36:13Z",
   "frame": 242564,
   "collected": 243706,
   "screened": 211606,
-  "flagged": 5096,
-  "standing": 4823,
-  "nothing_flagged": 206510,
+  "flagged": 5116,
+  "standing": 4837,
+  "nothing_flagged": 206490,
   "not_checked": 31218,
   "second_look": {
-    "holds": 2002,
+    "holds": 2015,
     "unclear": 163,
-    "explained": 85,
-    "misread": 259,
-    "waiting": 4024
+    "explained": 87,
+    "misread": 264,
+    "waiting": 4028
   },
   "checks": [
     {
@@ -57,8 +57,8 @@
     },
     {
       "name": "number_mismatch",
-      "flagged": 1888,
-      "checked": 121567
+      "flagged": 1908,
+      "checked": 123213
     }
   ],
   "person_reviewed": 0
