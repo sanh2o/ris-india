@@ -41,6 +41,7 @@ from pipeline.tracker_db import DEFAULT_DB_PATH, bootstrap_default_db  # noqa: E
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from issues import IssueStore  # noqa: E402
+import triage_store  # noqa: E402
 
 WEB_DIR = MAIN_DIR / "explorer" / "web"
 
@@ -638,6 +639,25 @@ def make_handler(ctx: ExplorerContext) -> type[BaseHTTPRequestHandler]:
         def do_HEAD(self) -> None:
             self.do_GET()
 
+        def do_POST(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/api/triage/review":
+                try:
+                    length = min(int(self.headers.get("Content-Length", "0") or 0), 8192)
+                    body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                    res = triage_store.set_review(
+                        str(body.get("item_key") or ""),
+                        str(body.get("verdict") or ""),
+                        str(body.get("note") or ""),
+                    )
+                    self._send_json(res)
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, status=400)
+                except Exception as exc:
+                    self._send_json({"error": f"Internal error: {exc}"}, status=500)
+            else:
+                self._send_json({"error": "Not found"}, status=404)
+
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
@@ -674,6 +694,30 @@ def make_handler(ctx: ExplorerContext) -> type[BaseHTTPRequestHandler]:
                         self._send_json(res)
                 elif path == "/api/method":
                     self._send_json(ctx.issues.method())
+                elif path == "/api/triage":
+                    revs = triage_store.get_reviews()
+                    only_th = (params.get("within_thumbs_only") or ["0"])[0] == "1"
+                    lim = min(max(int((params.get("limit") or ["250"])[0] or 250), 1), 1000)
+                    fld = (params.get("field") or [""])[0].strip()
+                    self._send_json(
+                        {
+                            "progress": triage_store.progress_summary(),
+                            "shortlist": triage_store.load_shortlist(revs),
+                            "within": triage_store.load_within_figures(ctx.db_path, revs, limit=lim, only_with_thumb=only_th, field=fld),
+                            "cross": triage_store.load_cross_figures(ctx.db_path, revs, limit=lim),
+                        }
+                    )
+                elif path.startswith("/api/triage/thumb/"):
+                    parts = path[len("/api/triage/thumb/"):].split("/", 1)
+                    if len(parts) != 2:
+                        self._send_bytes(404, "text/plain; charset=utf-8", b"Not found")
+                    else:
+                        kind, fname = parts[0], urllib.parse.unquote(parts[1])
+                        thumb = triage_store.resolve_thumb(kind, fname)
+                        if thumb is None:
+                            self._send_bytes(404, "text/plain; charset=utf-8", b"Not found")
+                        else:
+                            self._send_bytes(200, "image/jpeg", thumb.read_bytes(), {"Cache-Control": "private, max-age=3600"})
                 elif path.startswith(("/api/issue/", "/api/text/")):
                     fn, _, key = path[len("/api/"):].partition("/")
                     key = urllib.parse.unquote(key)
@@ -721,6 +765,8 @@ def make_handler(ctx: ExplorerContext) -> type[BaseHTTPRequestHandler]:
                     self._serve_static("status.html")
                 elif path in ("/method", "/method.html"):
                     self._serve_static("method.html")
+                elif path in ("/triage", "/triage.html"):
+                    self._serve_static("triage.html")
                 elif path in ("/styles.css", "/status.js", "/explorer.css", "/explorer.js", "/method.js"):
                     self._serve_static(path.lstrip("/"))
                 else:

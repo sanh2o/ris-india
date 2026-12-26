@@ -86,7 +86,7 @@ def catch_up(archives: int) -> None:
     db, listing = connect(), assets.connect()
     work = assets.ASSET_DIR / "figures_work"
     for name, md5 in listing.execute("SELECT name, md5 FROM packs WHERE state='uploaded' ORDER BY name").fetchall():
-        if archives <= 0 or not assets.disk_ok():
+        if archives <= 0 or capacity.paused() or not assets.disk_ok():
             break
         done = {p for p, in db.execute("SELECT pid FROM papers WHERE version = ?", (check.VERSION,))}
         todo = {p for p, in listing.execute("SELECT pid FROM papers WHERE pack = ?", (name,))} - done

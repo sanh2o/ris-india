@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIS-India — Private Triage Gallery</title>
+  <style>
+    :root { --bg:#0f141d; --card:#171f2c; --border:#273349; --text:#e7edf6; --muted:#95a5bd; --accent:#5da9ff; --ok:#38c172; --warn:#f6ad55; --bad:#f56565; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: #131a26; border-bottom: 1px solid var(--border); }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header h1 span { color: var(--warn); font-weight: 600; font-size: 0.85rem; margin-left: 8px; }
+    nav a { color: var(--muted); text-decoration: none; margin-left: 14px; font-size: 0.9rem; }
+    nav a[aria-current="page"], nav a:hover { color: #fff; }
+    .prog { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 14px 20px; background: #111823; border-bottom: 1px solid var(--border); }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+    .stat .k { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat .v { font-size: 1.25rem; font-weight: 700; margin-top: 3px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--border); align-items: center; }
+    .tab { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 0.9rem; }
+    .tab.active { background: #1f3554; border-color: var(--accent); color: #fff; font-weight: 600; }
+    .filters { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filters select, .filters input { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.85rem; }
+    main { padding: 16px 20px 60px; max-width: 1440px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card.confirmed_issue { border-color: var(--bad); box-shadow: 0 0 0 1px rgba(245,101,101,0.35); }
+    .card.dismissed_benign { opacity: 0.55; border-color: #2f3a4e; }
+    .card.needs_followup { border-color: var(--warn); }
+    .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.8rem; color: var(--muted); }
+    .pill { background: #223047; color: #c7dcfa; padding: 2px 7px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; }
+    .pill.hot { background: #4a2029; color: #ffb4b4; }
+    .pill.ok { background: #1c3d2d; color: #9ae6b4; }
+    .title { font-size: 0.95rem; font-weight: 600; line-height: 1.35; }
+    .title a { color: #dceaff; text-decoration: none; }
+    .title a:hover { text-decoration: underline; }
+    .claim { font-size: 0.84rem; color: #cbd5e1; line-height: 1.45; background: #121925; padding: 8px 10px; border-radius: 6px; border: 1px solid #222e42; }
+    .thumbs { display: flex; flex-direction: column; gap: 8px; }
+    .thumbs img { width: 100%; border-radius: 6px; border: 1px solid var(--border); background: #fff; cursor: zoom-in; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; padding-top: 6px; border-top: 1px solid #222d40; }
+    .btn { background: #212d42; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; cursor: pointer; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.confirm.on { background: #742a2a; border-color: var(--bad); color: #fff; }
+    .btn.follow.on { background: #744210; border-color: var(--warn); color: #fff; }
+    .btn.dismiss.on { background: #2d3748; border-color: #718096; color: #e2e8f0; }
+    .note-in { flex: 1; min-width: 140px; background: #101621; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; background: #131a26; position: sticky; top: 0; }
+    .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+    dialog { background: #0b0f17; border: 1px solid var(--border); border-radius: 10px; padding: 10px; max-width: 96vw; max-height: 94vh; }
+    dialog img { max-width: 92vw; max-height: 86vh; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>RIS-India Private Visual Triage <span>OWNER-ONLY · NEVER PUBLISHED</span></h1>
+    </div>
+    <nav aria-label="Sections">
+      <a href="./">Issues</a>
+      <a href="triage" aria-current="page">Private triage</a>
+      <a href="method">Methodology</a>
+      <a href="status">Pipeline status</a>
+      <a href="/">Front Door</a>
+    </nav>
+  </header>
+
+  <section class="prog" id="prog"></section>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="shortlist">High-Yield Text/Stat/PRNG (<span id="c-short">0</span>)</button>
+    <button class="tab" data-tab="within">Within-Paper Figure Matches (<span id="c-within">0</span>)</button>
+    <button class="tab" data-tab="cross">Cross-Paper Photo Reuse (<span id="c-cross">0</span>)</button>
+    <div class="filters">
+      <select id="f-bucket" title="Filter shortlist bucket"><option value="">All buckets</option></select>
+      <select id="f-review" title="Filter review state">
+        <option value="">All review states</option>
+        <option value="unreviewed">Unreviewed only</option>
+        <option value="confirmed_issue">Confirmed issue</option>
+        <option value="needs_followup">Needs follow-up</option>
+        <option value="dismissed_benign">Dismissed</option>
+      </select>
+      <label style="font-size:0.83rem;color:var(--muted);display:none" id="thumb-wrap"><input type="checkbox" id="f-thumbs" checked> With thumbnails only</label>
+      <input type="search" id="f-q" placeholder="Filter PMC ID, journal, title…">
+      <button class="btn" id="btn-refresh">Refresh</button>
+    </div>
+  </div>
+
+  <main id="content"><p class="empty">Loading private triage data…</p></main>
+
+  <dialog id="lightbox" onclick="this.close()"><img id="lb-img" alt="Enlarged comparison"></dialog>
+
+  <script>
+    let DATA = null;
+    let TAB = 'shortlist';
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function load() {
+      const onlyThumbs = document.getElementById('f-thumbs').checked ? '1' : '0';
+      const r = await fetch(`api/triage?within_thumbs_only=${onlyThumbs}&limit=300`);
+      DATA = await r.json();
+      renderProgress();
+      populateBuckets();
+      render();
+    }
+
+    function renderProgress() {
+      const p = DATA.progress || {};
+      const stats = [
+        ['Shortlist (Text/Stat/PRNG)', DATA.shortlist?.total_shortlisted ?? 0],
+        ['Within-Paper Figures Checked', `${(p.within_papers_checked||0).toLocaleString()} / ${((p.uploaded_packs||211)*1000).toLocaleString()}`],
+        ['Within-Paper Triage Thumbs', (p.within_thumbs_ready||0).toLocaleString()],
+        ['Cross-Paper Archives Indexed', `${p.cross_packs_indexed||0} / ${p.uploaded_packs||211}`],
+        ['Cross-Paper Photo Panels', (p.cross_panels_indexed||0).toLocaleString()],
+        ['Verified Cross-Paper Matches', (p.cross_verified_pairs||0).toLocaleString()],
+      ];
+      document.getElementById('prog').innerHTML = stats.map(([k, v]) =>
+        `<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`
+      ).join('');
+      document.getElementById('c-short').textContent = DATA.shortlist?.total_shortlisted ?? 0;
+      document.getElementById('c-within').textContent = DATA.within?.total_clean ?? 0;
+      document.getElementById('c-cross').textContent = DATA.cross?.total_verified ?? 0;
+    }
+
+    function populateBuckets() {
+      const sel = document.getElementById('f-bucket');
+      const cur = sel.value;
+      const bc = DATA.shortlist?.bucket_counts || {};
+      sel.innerHTML = '<option value="">All buckets</option>' + Object.entries(bc).map(([k, v]) =>
+        `<option value="${esc(k)}">${esc(k)} (${v})</option>`
+      ).join('');
+      sel.value = cur;
+    }
+
+    function passesReview(rev) {
+      const f = document.getElementById('f-review').value;
+      const v = rev?.verdict || '';
+      if (!f) return true;
+      if (f === 'unreviewed') return !v;
+      return v === f;
+    }
+
+    function reviewControls(itemKey, rev) {
+      const v = rev?.verdict || '';
+      const note = rev?.note || '';
+      return `<div class="actions" data-key="${esc(itemKey)}">
+        <button class="btn confirm ${v==='confirmed_issue'?'on':''}" onclick="mark(this,'confirmed_issue')">Confirm issue</button>
+        <button class="btn follow ${v==='needs_followup'?'on':''}" onclick="mark(this,'needs_followup')">Follow-up</button>
+        <button class="btn dismiss ${v==='dismissed_benign'?'on':''}" onclick="mark(this,'dismissed_benign')">Dismiss</button>
+        <input class="note-in" value="${esc(note)}" placeholder="Private note…" onchange="saveNote(this)">
+      </div>`;
+    }
+
+    async function mark(btn, verdict) {
+      const bar = btn.closest('.actions');
+      const item_key = bar.dataset.key;
+      const curOn = btn.classList.contains('on');
+      const next = curOn ? '' : verdict;
+      const note = bar.querySelector('.note-in').value;
+      await fetch('api/triage/review', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({item_key, verdict: next, note})
+      });
+      await load();
+    }
+
+    async function saveNote(inp) {
+      const bar = inp.closest('.actions');
+      const item_key = bar.dataset.key;
+      const onBtn = bar.querySelector('.btn.on');
+      const verdict = onBtn ? (onBtn.classList.contains('confirm') ? 'confirmed_issue' : onBtn.classList.contains('follow') ? 'needs_followup' : 'dismissed_benign') : 'needs_followup';
+      await fetch('api/triage/review', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({item_key, verdict, note: inp.value})
+      });
+    }
+
+    function zoom(src) {
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lightbox').showModal();
+    }
+
+    function render() {
+      const q = document.getElementById('f-q').value.trim().toLowerCase();
+      const bucket = document.getElementById('f-bucket').value;
+      document.getElementById('f-bucket').style.display = TAB === 'shortlist' ? '' : 'none';
+      document.getElementById('thumb-wrap').style.display = TAB === 'within' ? '' : 'none';
+      const el = document.getElementById('content');
+
+      if (TAB === 'shortlist') {
+        const items = (DATA.shortlist?.items || []).filter(it => {
+          if (bucket && !(it.buckets||[]).includes(bucket)) return false;
+          if (!passesReview(it.review)) return false;
+          if (q && !`${it.paper_id} ${it.journal} ${it.title} ${it.summary_claims}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        if (!items.length) { el.innerHTML = '<p class="empty">No matching shortlist papers.</p>'; return; }
+        el.innerHTML = `<div class="grid">${items.map(it => {
+          const dets = Object.entries(it.detectors||{}).map(([k,v]) => `${k}(${v})`).join(', ');
+          const v = it.review?.verdict || '';
+          return `<article class="card ${esc(v)}">
+            <div class="meta">
+              ${(it.buckets||[]).map(b => `<span class="pill ${b.startsWith('1A')||b.startsWith('1B')||b.startsWith('1C')?'hot':''}">${esc(b)}</span>`).join('')}
+              <span>${esc(it.year||'')} · ${esc(it.journal)}</span>
+              ${it.clean_figure_matches ? `<span class="pill hot">+${it.clean_figure_matches} fig (NCC ${it.max_figure_ncc})</span>` : ''}
+            </div>
+            <div class="title"><a href="${esc(it.pmc_url)}" target="_blank" rel="noopener">${esc(it.paper_id)} — ${esc(it.title)}</a></div>
+            <div class="meta"><span>Detectors: ${esc(dets)}</span> · <span>Score: ${it.points} pts</span></div>
+            <div class="claim">${esc(it.summary_claims)}</div>
+            ${reviewControls(it.item_key, it.review)}
+          </article>`;
+        }).join('')}</div>`;
+      } else if (TAB === 'within') {
+        const items = (DATA.within?.items || []).filter(it => {
+          if (!passesReview(it.review)) return false;
+          if (q && !`${it.paper_id} ${it.journal} ${it.title} ${it.top_label} ${it.field}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        if (!items.length) { el.innerHTML = '<p class="empty">No matching within-paper figure cards yet (thumbnails stream in as archives complete; uncheck "With thumbnails only" to view all 893+ metadata entries).</p>'; return; }
+        el.innerHTML = `<div class="grid">${items.map(it => {
+          const v = it.review?.verdict || '';
+          const tags = [
+            `NCC ${it.top_ncc}`,
+            it.diff_fig ? 'different figures' : 'same figure',
+            Math.abs(it.turned||0) > 3 ? `rot ${it.turned}°` : '',
+            it.mirrored ? 'mirrored' : '',
+            it.field
+          ].filter(Boolean);
+          return `<article class="card ${esc(v)}">
+            <div class="meta">
+              ${tags.map((t,i) => `<span class="pill ${i===0?'hot':''}">${esc(t)}</span>`).join('')}
+              <span>${esc(it.year||'')} · ${esc(it.journal)}</span>
+            </div>
+            <div class="title"><a href="${esc(it.pmc_url)}" target="_blank" rel="noopener">${esc(it.paper_id)} — ${esc(it.title || it.top_label)}</a></div>
+            <div class="claim">${esc(it.top_claim)}</div>
+            ${it.thumbs?.length ? `<div class="thumbs">${it.thumbs.map(t => `<img loading="lazy" src="api/triage/thumb/within/${encodeURIComponent(t)}" onclick="zoom(this.src)" alt="${esc(t)}">`).join('')}</div>` : '<div class="meta">Thumbnail pending archive pass…</div>'}
+            ${reviewControls(it.item_key, it.review)}
+          </article>`;
+        }).join('')}</div>`;
+      } else {
+        const items = (DATA.cross?.items || []).filter(it => {
+          if (!passesReview(it.review)) return false;
+          if (q && !`${it.pid_a} ${it.pid_b} ${it.journal_a} ${it.journal_b} ${it.title_a} ${it.title_b}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+        if (!items.length) { el.innerHTML = '<p class="empty">No verified cross-paper photograph matches yet — Stage 1 archive indexing is running in the background and automatically triggers Stage 2 search + Stage 3 pixel verification when all 211 archives finish.</p>'; return; }
+        el.innerHTML = `<div class="grid">${items.map(it => {
+          const v = it.review?.verdict || '';
+          return `<article class="card ${esc(v)}">
+            <div class="meta">
+              <span class="pill hot">CROSS-PAPER · NCC ${it.ncc}</span>
+              <span class="pill">inliers ${it.inliers}</span>
+              ${Math.abs(it.turned||0) > 3 ? `<span class="pill hot">rot ${it.turned}°</span>` : ''}
+              ${it.mirrored ? `<span class="pill hot">mirrored</span>` : ''}
+            </div>
+            <div class="title">
+              A: <a href="${esc(it.url_a)}" target="_blank" rel="noopener">${esc(it.pid_a)} (${esc(it.year_a||'')}, ${esc(it.journal_a)}) — ${esc(it.title_a)}</a><br>
+              B: <a href="${esc(it.url_b)}" target="_blank" rel="noopener">${esc(it.pid_b)} (${esc(it.year_b||'')}, ${esc(it.journal_b)}) — ${esc(it.title_b)}</a>
+            </div>
+            ${it.thumb ? `<div class="thumbs"><img loading="lazy" src="api/triage/thumb/cross/${encodeURIComponent(it.thumb)}" onclick="zoom(this.src)" alt="${esc(it.thumb)}"></div>` : ''}
+            ${reviewControls(it.item_key, it.review)}
+          </article>`;
+        }).join('')}</div>`;
+      }
+    }
+
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      TAB = b.dataset.tab;
+      render();
+    }));
+    ['f-bucket','f-review','f-q'].forEach(id => document.getElementById(id).addEventListener('input', render));
+    document.getElementById('f-thumbs').addEventListener('change', load);
+    document.getElementById('btn-refresh').addEventListener('click', load);
+    load();
+  </script>
+</body>
+</html>
