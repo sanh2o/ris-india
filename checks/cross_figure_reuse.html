@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cross figure reuse | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Cross figure reuse: Finds the same photograph (micrograph, histology slide, gel/blot, clinical photo, SEM/TEM panel) reused across **different** papers in the archived open-access corpus (local CPU only; OpenCV + NumPy; $0 API spend).">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/cross_figure_reuse.html">
+  <meta property="og:title" content="Cross figure reuse | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Cross figure reuse: Finds the same photograph (micrograph, histology slide, gel/blot, clinical photo, SEM/TEM panel) reused across **different** papers in the archived open-access corpus (local CPU only; OpenCV + NumPy; $0 API spend).">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/cross_figure_reuse.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Cross figure reuse</h1>
+<p class="dim">Check <code>cross_figure_reuse</code>, version 0.1.0. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/cross_figure_reuse">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development, pass 2/3 (Phase 4). Strictly private (<code>~/risdata/assets/cross_figures.db</code>). Not approved for the preregistered sample and never published to GitHub Pages.<br><b>Signal tier:</b> T1 (proposed)</p>
+<h3>What it does</h3>
+<p>Finds the same photograph (micrograph, histology slide, gel/blot, clinical photo, SEM/TEM panel) reused across <b>different</b> papers in the archived open-access corpus (local CPU only; OpenCV + NumPy; $0 API spend).</p>
+<p>1. <b>Stage 1 (per-archive indexing):</b> Reuses <code>figure_reuse</code>&#x27;s panel segmentation and photographic classifier (skipping charts, diagrams, chemistry schemes, graphical abstracts, image-processing papers, and low-grain drawings). Stores a 64-byte L2-normalized low-frequency AC-DCT descriptor (<code>dct64</code>) plus a 70% center-crop descriptor (<code>center_dct64</code>) per photographic panel in <code>~/risdata/assets/cross_figures.db</code>.<br>2. <b>Stage 2 (global 8-dihedral search):</b> Evaluates exact algebraic dihedral symmetries (0°, 90°, 180°, 270°, and all 4 mirrors) across all pairs from distinct papers. Automatically drops ubiquitous template/logo/map panels matching more than 15 distinct papers.<br>3. <b>Stage 3 (exact pixel verification):</b> Re-opens only the packs needed for candidate pairs and verifies each pair on the raw pixels with <code>figure_reuse.compare()</code> (RootSIFT + RANSAC + fine-detail NCC &gt;= 0.94 + <code>_photo_region</code> + <code>_grain &gt;= 0.65</code>), rendering a private side-by-side JPEG comparison card for human review.</p>
+<h3>Limits</h3>
+<ul><li>Global AC-DCT catches full-panel reuse (including resizing, JPEG recompression, brightness/contrast shifts, 90°/180°/270° rotation, and horizontal/vertical flips); center-crop catches modest edge cropping (~20–30%). Extreme small-patch copy-move (&lt;30% of panel area) or arbitrary oblique angles (e.g. 37°) between different papers may be missed unless cropped closely.</li><li>A verified pixel match shows that two papers display the same image region, not why (e.g., licensed stock photo, dataset benchmark image, or disclosed reuse of a prior figure). Every match requires human review before any disclosure.</li></ul>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-26</p></footer>
+</body>
+</html>

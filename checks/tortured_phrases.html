@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tortured phrases | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Tortured phrases: Find garbled synonyms of standard technical terms (&quot;profound learning&quot; for deep learning).">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/tortured_phrases.html">
+  <meta property="og:title" content="Tortured phrases | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Tortured phrases: Find garbled synonyms of standard technical terms (&quot;profound learning&quot; for deep learning).">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/tortured_phrases.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Tortured phrases</h1>
+<p class="dim">Check <code>tortured_phrases</code>, version 0.2.0. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/tortured_phrases">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development. Not approved for the preregistered sample (Gate G1 needs a person to accept this card and freeze the threshold).<br><b>Signal tier:</b> T2</p>
+<h3>What it does</h3>
+<p>Find garbled synonyms of standard technical terms (&quot;profound learning&quot; for deep learning).</p>
+<p>The list follows the pattern documented by Cabanac, Labbé and Magazinov (2021, arXiv:2107.06751).<br>Two different phrases are needed before a paper is flagged.</p>
+<h3>Measured performance</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Flagged</th></tr></thead><tbody><tr><td>Papers that already carry a published notice</td><td>4 of 1,121 (0.4%)</td></tr><tr><td>Development corpus, papers flagged so far</td><td>3 of 10,381 (0.0%)</td></tr></tbody></table></div>
+<p>At 50,000 papers this rate would flag about 14. How many of those are real errors is unknown until people review a sample.</p>
+<h3>Limits</h3>
+<p>Short phrase list in English. Two different phrases are required, so a paper with one is not flagged. No planted test: the match is an exact phrase lookup.</p>
+<p>Regenerate with <code>python3 src/pipeline/validate_detectors.py</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-26</p></footer>
+</body>
+</html>

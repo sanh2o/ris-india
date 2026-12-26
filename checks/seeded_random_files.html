@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Random-number match in data files | Checks | Research Integrity Screen India</title>
+  <meta name="description" content="Random-number match in data files: Pass 2: the random-number match on a paper&#x27;s supplementary data files, not just the tables printed in the article.">
+  <link rel="canonical" href="https://sanh2o.github.io/ris-india/checks/seeded_random_files.html">
+  <meta property="og:title" content="Random-number match in data files | Checks | Research Integrity Screen India">
+  <meta property="og:description" content="Random-number match in data files: Pass 2: the random-number match on a paper&#x27;s supplementary data files, not just the tables printed in the article.">
+  <meta property="og:url" content="https://sanh2o.github.io/ris-india/checks/seeded_random_files.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Research Integrity Screen India">
+  <link rel="stylesheet" href="../explorer.css">
+  <link rel="stylesheet" href="../site.css">
+</head>
+<body>
+  <header id="top">
+    <div class="brand"><p class="h1"><a href="../">Research Integrity Screen <span>India</span></a></p><p>Open checks for numbers, references and text that do not add up in research papers.</p></div>
+    <nav aria-label="Sections"><a href="../">Results</a><a href="../flagged/">Flagged papers</a><a href="../checked/">Papers checked</a><a href="../checks/" aria-current="page">Checks</a><a href="../method.html">Methodology</a><a href="../about.html">About</a><a href="../read.html">How to read</a><a href="https://github.com/sanh2o/ris-india">Code</a></nav>
+  </header>
+  <main class="wrap prose">
+<p class="crumb"><a href="./">Checks</a></p>
+<h1>Random-number match in data files</h1>
+<p class="dim">Check <code>seeded_random_files</code>, version 0.1.0. <a href="https://github.com/sanh2o/ris-india/tree/main/detectors/seeded_random_files">Code and card on GitHub</a>.</p>
+<p><b>Status:</b> development, pass 2. Not approved for the preregistered sample (Gate G1 needs a person to accept this card).<br><b>Signal tier:</b> T1</p>
+<h3>What it does</h3>
+<p>Pass 2: the random-number match on a paper&#x27;s supplementary data files, not just the tables printed in the article.</p>
+<p>Reads the files in one archived paper folder (src/pipeline/assets.py): Excel .xlsx sheets, Word .docx tables, CSV/TSV and<br>plain text, PDF supplements (through <code>pdftotext -layout</code>, which keeps columns lined up), and the same inside .zip files.<br>Every run of at least 8 numbers down a column is tested with seeded_random.match(): does it equal, in order and after any<br>scaling and shifting, one of the stored sequences from R, Python, NumPy or MATLAB for about 10,000 common seeds?</p>
+<p>Spreadsheets keep full precision, which makes a match far stronger evidence than a printed table, but the stored<br>sequences are float32, so values are rounded to 6 significant figures first. Papers whose text or file says the data are<br>simulated are left out, as in pass 1. Old binary formats (.xls, .doc, .ppt) and anything else are listed as unread.</p>
+<p>Open-source tools only (Python standard library, numpy, poppler&#x27;s pdftotext); runs on this machine; no paid service.</p>
+<h3>Measured performance</h3>
+<div class="scroll"><table class="plain"><thead><tr><th>Test</th><th>Flagged</th></tr></thead><tbody><tr><td>Planted: 10 to 60 values from a common seed, in xlsx</td><td>56 of 60 (93.3%)</td></tr><tr><td>Planted: 10 to 60 values from a common seed, in csv</td><td>55 of 60 (91.7%)</td></tr><tr><td>Planted: 10 to 60 values from a common seed, in docx</td><td>57 of 60 (95.0%)</td></tr><tr><td>Planted: 10 to 60 values from a common seed, in zip</td><td>54 of 60 (90.0%)</td></tr><tr><td>Planted: 10 to 60 values from a common seed, in pdf</td><td>55 of 60 (91.7%)</td></tr><tr><td>Values from other seeds, should not be flagged, in xlsx</td><td>0 of 60 (0.0%)</td></tr><tr><td>Values from other seeds, should not be flagged, in csv</td><td>0 of 60 (0.0%)</td></tr><tr><td>Values from other seeds, should not be flagged, in docx</td><td>0 of 60 (0.0%)</td></tr><tr><td>Values from other seeds, should not be flagged, in zip</td><td>0 of 60 (0.0%)</td></tr><tr><td>Values from other seeds, should not be flagged, in pdf</td><td>0 of 60 (0.0%)</td></tr></tbody></table></div>
+<p>Spreadsheets stored at full precision are rounded to 6 significant figures; half of the planted spreadsheet and<br>CSV columns were full precision, the rest printed with 1 to 3 decimals.</p>
+<h3>Limits</h3>
+<p>Old binary formats (.xls, .doc, .ppt), statistics packages&#x27; files and images are not read; they are counted as unread.<br>PDF tables are found from the page layout, so columns that are not lined up, or that wrap, are missed. Runs of fewer than<br>8 numbers, and columns with mostly one-digit values, are not tested. Charts are not read yet. A match shows where the<br>numbers came from, not why.</p>
+<p>Regenerate with <code>python3 src/pipeline/pass2.py validate</code>.</p>
+  </main>
+  <footer class="wrap foot"><p>Software checks only. A flag is a place where printed items do not agree by a stated rule; it says nothing about people. <a href="../read.html#corrections">Corrections</a> · <a href="https://github.com/sanh2o/ris-india">Code and data</a> · Updated 2026-12-26</p></footer>
+</body>
+</html>
